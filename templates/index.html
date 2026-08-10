@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rajni Indian POS System</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background-color: #f4f6f8; 
+            color: #333;
+            padding: 40px 20px;
+        }
+        .header {
+            max-width: 600px;
+            margin: 0 auto 30px auto;
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 2rem;
+            color: #2c3e50;
+            margin-bottom: 8px;
+        }
+        .card { 
+            max-width: 600px;
+            margin: 0 auto;
+            background: white; 
+            padding: 30px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); 
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #4a5568;
+        }
+        select, input { 
+            width: 100%; 
+            padding: 12px; 
+            border-radius: 6px; 
+            border: 1px solid #cbd5e0; 
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        select:focus, input:focus {
+            border-color: #3182ce;
+        }
+        button { 
+            width: 100%; 
+            padding: 14px; 
+            background: #27ae60; 
+            color: white; 
+            border: none; 
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold; 
+            cursor: pointer; 
+            transition: background 0.2s;
+        }
+        button:hover { 
+            background: #219150; 
+        }
+        #status { 
+            margin-top: 20px; 
+            font-weight: 600; 
+            text-align: center;
+            min-height: 24px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🍛 Rajni Indian Cuisine</h1>
+        <p>Point of Sale Web Terminal</p>
+    </div>
+    
+    <div class="card">
+        <h2>Place an Order</h2>
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
+        
+        <div class="form-group">
+            <label for="menuSelect">Select Menu Item:</label>
+            <select id="menuSelect">
+                <option>Loading menu...</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="cardNumber">Credit Card Number:</label>
+            <input type="password" id="cardNumber" placeholder="Enter 16-digit card number" maxlength="16">
+        </div>
+        
+        <button onclick="submitOrder()">Submit Order</button>
+        <div id="status"></div>
+    </div>
+
+    <script>
+        // 1. Fetch Menu from Python API on page load
+        async function loadMenu() {
+            const selectEl = document.getElementById('menuSelect');
+            try {
+                const response = await fetch('/api/menu');
+                
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+                
+                const menuItems = await response.json();
+                selectEl.innerHTML = '';
+                
+                if (menuItems.length === 0) {
+                    selectEl.innerHTML = '<option>No menu items found in database</option>';
+                    return;
+                }
+
+                menuItems.forEach(item => {
+                    const opt = document.createElement('option');
+                    opt.value = item.name;
+                    opt.textContent = `${item.name} ($${item.price.toFixed(2)}) — [${item.category}]`;
+                    selectEl.appendChild(opt);
+                });
+            } catch (err) {
+                console.error("Error loading menu:", err);
+                selectEl.innerHTML = '<option>❌ Failed to load menu from server</option>';
+            }
+        }
+
+        // 2. Send Order Payload to Python API
+        async function submitOrder() {
+            const itemName = document.getElementById('menuSelect').value;
+            const cardNumber = document.getElementById('cardNumber').value.trim();
+            const statusDiv = document.getElementById('status');
+
+            if (!cardNumber || cardNumber.length < 4) {
+                statusDiv.style.color = "#e53e3e";
+                statusDiv.textContent = "⚠️ Please enter a valid credit card number.";
+                return;
+            }
+
+            statusDiv.style.color = "#718096";
+            statusDiv.textContent = "Processing order...";
+
+            try {
+                const response = await fetch('/api/order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item_name: itemName, card_number: cardNumber })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    statusDiv.style.color = "#38a169";
+                    statusDiv.textContent = `✅ ${data.message}`;
+                    document.getElementById('cardNumber').value = '';
+                } else {
+                    statusDiv.style.color = "#e53e3e";
+                    statusDiv.textContent = `❌ ${data.error}`;
+                }
+            } catch (err) {
+                statusDiv.style.color = "#e53e3e";
+                statusDiv.textContent = "❌ Failed to connect to backend server.";
+            }
+        }
+
+        // Load menu automatically when page opens
+        loadMenu();
+    </script>
+</body>
+</html>
