@@ -70,7 +70,12 @@
         button:hover { 
             background: #219150; 
         }
-        #status { 
+        .hint {
+            margin-top: 6px;
+            font-size: 0.85rem;
+            color: #718096;
+        }
+        #status {
             margin-top: 20px; 
             font-weight: 600; 
             text-align: center;
@@ -98,7 +103,11 @@
         
         <div class="form-group">
             <label for="cardNumber">Credit Card Number:</label>
-            <input type="password" id="cardNumber" placeholder="Enter 16-digit card number" maxlength="16">
+            <!-- maxlength 23 = 19 digits + spaces; inputmode shows a number pad on phones -->
+            <input type="password" id="cardNumber" placeholder="Enter card number"
+                   maxlength="23" inputmode="numeric" autocomplete="off">
+            <p class="hint">Simulated payments. Test cards: 4242 4242 4242 4242 (approved),
+                4000 0000 0000 0002 (declined).</p>
         </div>
         
         <button onclick="submitOrder()">Submit Order</button>
@@ -142,9 +151,12 @@
             const cardNumber = document.getElementById('cardNumber').value.trim();
             const statusDiv = document.getElementById('status');
 
-            if (!cardNumber || cardNumber.length < 4) {
+            // Quick format check for fast feedback. The server re-checks everything
+            // (including the Luhn checksum); never trust the browser alone.
+            const digits = cardNumber.replace(/[ -]/g, '');
+            if (!/^\d{13,19}$/.test(digits)) {
                 statusDiv.style.color = "#e53e3e";
-                statusDiv.textContent = "⚠️ Please enter a valid credit card number.";
+                statusDiv.textContent = "⚠️ Card number must be 13 to 19 digits.";
                 return;
             }
 

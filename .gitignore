@@ -1,2 +1,13 @@
 __pycache__/
 *.db
+
+# Secrets
+.env
+
+# Daily archives contain transaction data
+daily_ledger_*.json
+
+# Local environment / OS files
+venv/
+.venv/
+.DS_Store
