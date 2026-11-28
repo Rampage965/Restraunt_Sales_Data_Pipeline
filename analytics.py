@@ -211,7 +211,8 @@ def detect_anomalies(orders, z_threshold=Z_THRESHOLD, max_lines=MAX_NORMAL_LINES
     date, order_id (None for day-level flags), rule, detail.
 
     Rules:
-      high_total / low_total  z-score of log(order total) beyond +/- z_threshold
+      high_total              z-score of log(order total) above z_threshold. High side
+                              only: small orders (a single coffee) are normal, not suspicious.
       off_hours               order placed outside OPEN_HOUR..CLOSE_HOUR
       large_order             more than max_lines distinct items
       card_burst              burst_orders+ orders on one card within burst_window
@@ -231,8 +232,6 @@ def detect_anomalies(orders, z_threshold=Z_THRESHOLD, max_lines=MAX_NORMAL_LINES
 
     df = add_z_scores(orders)
     flag(df[df["z_score"] > z_threshold], "high_total",
-         lambda r: f"${r.total_cents / 100:,.2f} (z = {r.z_score:.1f})")
-    flag(df[df["z_score"] < -z_threshold], "low_total",
          lambda r: f"${r.total_cents / 100:,.2f} (z = {r.z_score:.1f})")
 
     hour = df["created_at"].dt.hour

@@ -144,7 +144,7 @@
         </div>
         {% endif %}
         <p class="note">
-            <b>high/low_total</b>: z-score of log(order total) beyond ±{{ rules.z }} ·
+            <b>high_total</b>: z-score of log(order total) above {{ rules.z }} ·
             <b>off_hours</b>: outside {{ rules.open }}:00–{{ rules.close }}:00 ·
             <b>large_order</b>: more than {{ rules.lines }} distinct items ·
             <b>card_burst</b>: {{ rules.burst }}+ orders on one card within {{ rules.window }} ·
