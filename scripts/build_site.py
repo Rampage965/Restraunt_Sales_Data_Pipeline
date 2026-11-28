@@ -44,6 +44,62 @@ def fmt_time(hhmm):
     return f"{h12}:{m:02d} {suffix}" if m else f"{h12} {suffix}"
 
 
+def to_min(hhmm):
+    h, m = map(int, hhmm.split(":"))
+    return h * 60 + m
+
+
+def merged_ranges(*schedules_for_day):
+    """Union of several [[open, close], ...] lists for one day, e.g. dine-in + takeout,
+    so Google sees the restaurant as open whenever either is available."""
+    spans = sorted((to_min(s), to_min(e), s, e) for ranges in schedules_for_day for s, e in ranges)
+    out = []
+    for s_min, e_min, s, e in spans:
+        if out and s_min <= to_min(out[-1][1]):
+            if e_min > to_min(out[-1][1]):
+                out[-1][1] = e
+        else:
+            out.append([s, e])
+    return out
+
+
+def takeout_note(cfg):
+    """'Takeout from 11 AM, Tue–Fri' for days where takeout opens before dine-in."""
+    early = []  # (day index, takeout start)
+    for i, k in enumerate(DAY_KEYS):
+        take, dine = cfg.get("takeout_hours", {}).get(k, []), cfg["hours"][k]
+        if take and (not dine or to_min(take[0][0]) < to_min(dine[0][0])):
+            early.append((i, take[0][0]))
+    groups = []  # runs of consecutive days with the same start time
+    for i, start in early:
+        if groups and groups[-1][1] == i - 1 and groups[-1][2] == start:
+            groups[-1][1] = i
+        else:
+            groups.append([i, i, start])
+    short = [d[:3] for d in DAY_NAMES]
+    return "; ".join(
+        f"Takeout from {fmt_time(st)}, {short[a]}" + (f"–{short[b]}" if b > a else "")
+        for a, b, st in groups)
+
+
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def resolve_image(rel, fallback, missing):
+    """Return the image path to use. `rel` is the filename from config.json; any
+    extension works (hero.png is found for hero.jpg). If no file exists yet, use the
+    placeholder and record `rel` as missing so it shows up as a launch blocker."""
+    path = SITE / "assets" / rel
+    if path.exists():
+        return rel
+    for ext in IMAGE_EXTS:
+        alt = path.with_suffix(ext)
+        if alt.exists():
+            return str(Path(rel).with_suffix(ext))
+    missing.append(f"missing image: site/assets/{rel}")
+    return fallback
+
+
 def load_menu():
     """Group menu.json items by category, keeping the file's category order."""
     items = json.loads((ROOT / "menu.json").read_text())
@@ -95,7 +151,7 @@ def json_ld(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False).replace("</", "<\\/")
 
 
-def restaurant_schema(cfg, menu=None):
+def restaurant_schema(cfg, img, menu=None):
     """schema.org Restaurant markup (Google rich results)."""
     a = cfg["address"]
     base = cfg["site_url"].rstrip("/")
@@ -104,8 +160,8 @@ def restaurant_schema(cfg, menu=None):
         "@type": "Restaurant",
         "name": cfg["name"],
         "url": base + "/",
-        "image": base + "/assets/" + cfg["photos"]["hero"],
-        "logo": base + "/assets/" + cfg["logo"],
+        "image": base + "/assets/" + img["hero"],
+        "logo": base + "/assets/" + img["logo"],
         "telephone": cfg["phone_tel"],
         "priceRange": cfg["price_range"],
         "servesCuisine": cfg["cuisines"],
@@ -123,7 +179,7 @@ def restaurant_schema(cfg, menu=None):
             {"@type": "OpeningHoursSpecification", "dayOfWeek": DAY_NAMES[i],
              "opens": start, "closes": end}
             for i, key in enumerate(DAY_KEYS)
-            for start, end in cfg["hours"][key]
+            for start, end in merged_ranges(cfg["hours"][key], cfg.get("takeout_hours", {}).get(key, []))
         ],
         "potentialAction": {
             "@type": "OrderAction",
@@ -165,14 +221,19 @@ def main():
     draft = parser.parse_args().draft
 
     cfg = json.loads((SITE / "config.json").read_text())
-    blockers = launch_blockers(cfg)
-    if blockers and not draft:
-        print(f"Not built: {len(blockers)} launch blocker(s) in site/config.json:")
-        for key in blockers:
-            print(f"  - {key}")
-        sys.exit("Fix these, or run with --draft for a preview build.")
     menu = load_menu()
     by_name = {it["name"]: it for cat in menu for it in cat["dishes"]}
+
+    # Images: use the real file when it has been dropped into site/assets/img/,
+    # otherwise the matching placeholder (and list it as a launch blocker).
+    missing = []
+    img = {
+        "logo": resolve_image(cfg["logo"], "img/logo-placeholder.svg", missing),
+        "hero": resolve_image(cfg["photos"]["hero"], "img/placeholder-hero.svg", missing),
+        "about": resolve_image(cfg["photos"]["about"], "img/placeholder-about.svg", missing),
+        "catering": resolve_image(cfg["photos"]["catering"], "img/placeholder-catering.svg", missing),
+        "specials": resolve_image(cfg["specials"]["photo"], "img/placeholder-dish.svg", missing),
+    }
 
     # Featured dishes must exist in menu.json so price/description stay in sync.
     featured = []
@@ -180,7 +241,14 @@ def main():
         item = by_name.get(f["name"])
         if not item:
             sys.exit(f"ERROR: featured dish '{f['name']}' not found in menu.json")
-        featured.append({**item, "photo": f.get("photo") or cfg["photos"]["dish_default"]})
+        featured.append({**item, "photo": resolve_image(f["photo"], "img/placeholder-dish.svg", missing)})
+
+    blockers = launch_blockers(cfg) + missing
+    if blockers and not draft:
+        print(f"Not built: {len(blockers)} launch blocker(s) in site/config.json:")
+        for key in blockers:
+            print(f"  - {key}")
+        sys.exit("Fix these, or run with --draft for a preview build.")
 
     a = cfg["address"]
     full_address = f"{a['street']}, {a['city']}, {a['region']} {a['postal_code']}"
@@ -203,7 +271,10 @@ def main():
         "map_embed_url": "https://www.google.com/maps?output=embed&z=16&q=" + quote_plus(full_address),
         "hours_rows": hours_rows,
         # Hours + timezone are embedded for the "Open now" badge in site.js.
-        "hours_json": json_ld({"tz": cfg["timezone"], "hours": cfg["hours"]}),
+        "hours_json": json_ld({"tz": cfg["timezone"], "hours": cfg["hours"],
+                               "takeout": cfg.get("takeout_hours", {})}),
+        "takeout_note": takeout_note(cfg),
+        "img": img,
         "menu": menu,
         "featured": featured,
         "item_count": len(by_name),
@@ -212,14 +283,15 @@ def main():
 
     if OUT.exists():
         shutil.rmtree(OUT)
-    shutil.copytree(SITE / "assets", OUT / "assets")
+    # IMAGES.md (photo shot list) is for the owner, not the public site.
+    shutil.copytree(SITE / "assets", OUT / "assets", ignore=shutil.ignore_patterns("*.md"))
 
     for out_name, tpl, key in PAGES:
         html = env.get_template(tpl).render(
             **common,
             page=key,
             description=cfg["meta_descriptions"].get(key, cfg["meta_descriptions"]["home"]),
-            schema=restaurant_schema(cfg, menu if key == "menu" else None),
+            schema=restaurant_schema(cfg, img, menu if key == "menu" else None),
         )
         (OUT / out_name).write_text(html)
 

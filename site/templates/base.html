@@ -8,13 +8,13 @@
 {% set path = {"home": "", "menu": "menu.html", "about": "about.html", "hours": "hours.html", "catering": "catering.html"}.get(page) %}
 {% if path is not none %}<link rel="canonical" href="{{ base_url }}/{{ path }}">{% endif %}
 {% if draft or not page %}<meta name="robots" content="noindex">{% endif %}
-<meta name="theme-color" content="#6e1a1f">
+<meta name="theme-color" content="#c41e24">
 <meta property="og:type" content="restaurant">
 <meta property="og:title" content="{{ self.title() }}">
 <meta property="og:description" content="{{ description }}">
-<meta property="og:image" content="{{ base_url }}/assets/{{ cfg.photos.hero }}">
+<meta property="og:image" content="{{ base_url }}/assets/{{ img.hero }}">
 {% if path is not none %}<meta property="og:url" content="{{ base_url }}/{{ path }}">{% endif %}
-<link rel="icon" href="assets/{{ cfg.logo }}">
+<link rel="icon" href="assets/{{ img.logo }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito+Sans:wght@400;600;700;800&display=swap">
@@ -33,7 +33,7 @@
   {% endif %}
   <div class="wrap header-inner">
     <a class="brand" href="./" aria-label="{{ cfg.name }} home">
-      <img src="assets/{{ cfg.logo }}" alt="" width="40" height="40">
+      <img src="assets/{{ img.logo }}" alt="" width="40" height="40">
       <span>{{ cfg.name }}</span>
     </a>
     <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
@@ -68,6 +68,7 @@
         <tr data-day="{{ row.key }}"><th>{{ row.day[:3] }}</th><td>{% for r in row.ranges %}<span class="range">{{ r }}</span>{% endfor %}</td></tr>
         {% endfor %}
       </table>
+      {% if takeout_note %}<p class="footer-note">{{ takeout_note }}</p>{% endif %}
     </div>
     <div>
       <p class="footer-head">Explore</p>

@@ -36,26 +36,36 @@
     });
   }
 
+  // Is `min` inside one of the day's ranges (or a late-night range from yesterday)?
+  // Returns the closing minute if so, otherwise -1.
+  function openUntil(sched, day, min) {
+    var i, list = ranges(sched, day);
+    for (i = 0; i < list.length; i++) if (min >= list[i][0] && min < list[i][1]) return list[i][1];
+    list = ranges(sched, day - 1);
+    for (i = 0; i < list.length; i++) if (min + 1440 < list[i][1]) return list[i][1] - 1440;
+    return -1;
+  }
+
+  // data.hours = dine-in, data.takeout = takeout-only windows (e.g. 11:00 before an 11:30 dining room).
   function status(data) {
-    var now = nowInTz(data.tz), i, r, list;
-    // Open today, or still open from a late-night range that started yesterday?
-    list = ranges(data.hours, now.day);
-    for (i = 0; i < list.length; i++) {
-      r = list[i];
-      if (now.min >= r[0] && now.min < r[1]) return { open: true, text: "Open now · until " + fmt(r[1]) };
+    var now = nowInTz(data.tz), take = data.takeout || {};
+    var dineEnd = openUntil(data.hours, now.day, now.min);
+    if (dineEnd >= 0) return { open: true, text: "Open now · until " + fmt(dineEnd) };
+    if (openUntil(take, now.day, now.min) >= 0) {
+      var nextDine = ranges(data.hours, now.day).filter(function (r) { return r[0] > now.min; })[0];
+      return { open: true, text: "Open for takeout" + (nextDine ? " · dine-in from " + fmt(nextDine[0]) : "") };
     }
-    list = ranges(data.hours, now.day - 1);
-    for (i = 0; i < list.length; i++) {
-      if (now.min + 1440 < list[i][1]) return { open: true, text: "Open now · until " + fmt(list[i][1]) };
-    }
-    // Closed: find the next opening in the coming week.
+    // Closed: earliest opening (dine-in or takeout) in the coming week.
     for (var d = 0; d < 7; d++) {
-      list = ranges(data.hours, now.day + d);
-      for (i = 0; i < list.length; i++) {
-        if (d > 0 || list[i][0] > now.min) {
-          var when = d === 0 ? "today " : d === 1 ? "tomorrow " : DAY_LABEL[DAYS[(now.day + d) % 7]] + " ";
-          return { open: false, text: "Closed · opens " + when + fmt(list[i][0]) };
-        }
+      var best = null;
+      [[data.hours, ""], [take, " (takeout)"]].forEach(function (s) {
+        ranges(s[0], now.day + d).forEach(function (r) {
+          if ((d > 0 || r[0] > now.min) && (!best || r[0] < best.start)) best = { start: r[0], label: s[1] };
+        });
+      });
+      if (best) {
+        var when = d === 0 ? "today " : d === 1 ? "tomorrow " : DAY_LABEL[DAYS[(now.day + d) % 7]] + " ";
+        return { open: false, text: "Closed · opens " + when + fmt(best.start) + best.label };
       }
     }
     return { open: false, text: "Closed" };
@@ -69,13 +79,14 @@
       el.textContent = st.text;
       el.classList.add(st.open ? "is-open" : "is-closed");
     });
-    var today = DAYS[nowInTz(data.tz).day];
+    var todayIdx = nowInTz(data.tz).day, today = DAYS[todayIdx];
     document.querySelectorAll('tr[data-day="' + today + '"]').forEach(function (tr) { tr.classList.add("is-today"); });
-    var todayRanges = ranges(data.hours, DAYS.indexOf(today));
+    var todayRanges = ranges(data.hours, todayIdx), takeToday = ranges(data.takeout || {}, todayIdx);
+    var earlyTake = takeToday.length && (!todayRanges.length || takeToday[0][0] < todayRanges[0][0]);
     document.querySelectorAll(".js-today-hours").forEach(function (el) {
-      el.textContent = todayRanges.length
+      el.textContent = (todayRanges.length
         ? todayRanges.map(function (r) { return fmt(r[0]) + " – " + fmt(r[1]); }).join(", ")
-        : "Closed today";
+        : "Closed today") + (earlyTake ? " · takeout from " + fmt(takeToday[0][0]) : "");
     });
   }
 

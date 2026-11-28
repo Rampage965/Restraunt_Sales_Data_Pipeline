@@ -17,7 +17,8 @@
         <tr data-day="{{ row.key }}"><th scope="row">{{ row.day }}</th><td>{% for r in row.ranges %}<span class="range">{{ r }}</span>{% endfor %}</td></tr>
         {% endfor %}
       </table>
-      <p class="muted">Hours may vary on holidays. Call ahead to be sure.</p>
+      {% if takeout_note %}<p class="takeout-note">{{ takeout_note }}</p>{% endif %}
+      <p class="muted">Hours shown are for dine-in. Hours may vary on holidays; call ahead to be sure.</p>
     </div>
     <div class="card">
       <h2>Location</h2>
