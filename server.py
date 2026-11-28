@@ -45,56 +45,117 @@ def get_menu():
     return jsonify(menu_data)
 
 
-# 4. API Endpoint to process live order
-@app.route('/api/order', methods=['POST'])
-def place_order():
-    # --- Validate the request shape before touching the database ---
-    if not request.is_json:
-        return error_response("Request must be JSON (Content-Type: application/json).", 415)
+MAX_CART_LINES = 50
 
+
+def read_json_body():
+    """Returns (dict, None) or (None, error_response) for a non-JSON / non-object body."""
+    if not request.is_json:
+        return None, error_response("Request must be JSON (Content-Type: application/json).", 415)
     # silent=True returns None on malformed JSON instead of raising and sending an HTML page
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return error_response("Request body must be a JSON object.", 400)
+        return None, error_response("Request body must be a JSON object.", 400)
+    return data, None
 
-    item_name = data.get("item_name")
-    card_number = data.get("card_number")
 
+def validate_item_name(item_name, label="item_name"):
+    """Returns an error message, or None if the name is acceptable."""
     if not isinstance(item_name, str) or not item_name.strip():
-        return error_response("item_name is required and must be a non-empty string.", 400)
+        return f"{label} is required and must be a non-empty string."
     if len(item_name) > MAX_ITEM_NAME_LENGTH:
-        return error_response("item_name is too long.", 400)
+        return f"{label} is too long."
+    return None
+
+
+def run_checkout(requested_items, card_number, source):
+    """Shared by /api/order and /api/checkout: card check, charge, save, map errors."""
     # Must be a string: a JSON number would drop leading zeros and lose precision.
     if not isinstance(card_number, str) or not card_number.strip():
-        return error_response("card_number is required and must be a string.", 400)
-
-    # --- Business rules ---
-    item = pos.find_menu_item(item_name.strip())
-    if item is None:
-        return error_response(f"'{item_name.strip()}' is not on the menu.", 404)
-    if not item["in_stock"]:
-        # 409 Conflict: the request is valid, but the item's current state blocks it
-        return error_response(f"'{item['name']}' is out of stock.", 409)
-
-    # The price always comes from the database, never from the client.
+        return None, error_response("card_number is required and must be a string.", 400)
     try:
-        payment = pos.process_payment(card_number, item["price"])
+        return pos.checkout(requested_items, card_number, source), None
+    except pos.ItemNotFoundError as e:
+        return None, error_response(str(e), 404)
+    except pos.ItemOutOfStockError as e:
+        # 409 Conflict: the request is valid, but the item's current state blocks it
+        return None, error_response(str(e), 409)
     except pos.InvalidCardError as e:
-        return error_response(str(e), 400)
+        return None, error_response(str(e), 400)
     except pos.CardDeclinedError as e:
-        return error_response(str(e), 402)  # 402 Payment Required
+        return None, error_response(str(e), 402)  # 402 Payment Required
+    except ValueError as e:  # merged quantity over the limit
+        return None, error_response(str(e), 400)
 
-    transaction_id = pos.record_transaction(
-        item["name"], item["category"], item["price"],
-        payment["card_token"], payment["card_last4"],
-    )
 
-    # 201 Created: a new transaction record now exists
+# 4. Single-item order (kept for backward compatibility; same request/response as before).
+# Internally it's just a one-line order with quantity 1.
+@app.route('/api/order', methods=['POST'])
+def place_order():
+    data, err = read_json_body()
+    if err:
+        return err
+
+    item_name = data.get("item_name")
+    message = validate_item_name(item_name)
+    if message:
+        return error_response(message, 400)
+
+    result, err = run_checkout([(item_name.strip(), 1)], data.get("card_number"), "web_single")
+    if err:
+        return err
+
+    item = result["lines"][0]
+    # 201 Created: a new order record now exists
     return jsonify({
         "success": True,
-        "message": f"Order logged for {item['name']} on card ending {payment['card_last4']}!",
-        "transaction_id": transaction_id,
-        "card_last4": payment["card_last4"],
+        "message": f"Order logged for {item['item_name']} on card ending {result['card_last4']}!",
+        "transaction_id": result["order_id"],  # old key name, kept for existing clients
+        "order_id": result["order_id"],
+        "card_last4": result["card_last4"],
+    }), 201
+
+
+# 5. Cart checkout: {"items": [{"item_name": "...", "quantity": 2}, ...], "card_number": "..."}
+@app.route('/api/checkout', methods=['POST'])
+def checkout():
+    data, err = read_json_body()
+    if err:
+        return err
+
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        return error_response("items is required and must be a non-empty list.", 400)
+    if len(items) > MAX_CART_LINES:
+        return error_response(f"A cart can have at most {MAX_CART_LINES} lines.", 400)
+
+    requested = []
+    for i, entry in enumerate(items):
+        if not isinstance(entry, dict):
+            return error_response(f"items[{i}] must be an object.", 400)
+        message = validate_item_name(entry.get("item_name"), f"items[{i}].item_name")
+        if message:
+            return error_response(message, 400)
+        quantity = entry.get("quantity")
+        # bool is a subclass of int in Python, so True would otherwise pass as 1
+        if (not isinstance(quantity, int) or isinstance(quantity, bool)
+                or not 1 <= quantity <= pos.MAX_QUANTITY):
+            return error_response(
+                f"items[{i}].quantity must be a whole number from 1 to {pos.MAX_QUANTITY}.", 400)
+        requested.append((entry["item_name"].strip(), quantity))
+
+    result, err = run_checkout(requested, data.get("card_number"), "web_cart")
+    if err:
+        return err
+
+    return jsonify({
+        "success": True,
+        "message": f"Order #{result['order_id']} placed on card ending {result['card_last4']}!",
+        "order_id": result["order_id"],
+        "total": result["total_cents"] / 100,
+        "card_last4": result["card_last4"],
+        "items": [{"item_name": l["item_name"], "quantity": l["quantity"],
+                   "unit_price": l["unit_price_cents"] / 100} for l in result["lines"]],
     }), 201
 
 

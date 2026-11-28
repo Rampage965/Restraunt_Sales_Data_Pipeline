@@ -81,6 +81,26 @@
             text-align: center;
             min-height: 24px;
         }
+        .row {
+            display: flex;
+            gap: 10px;
+        }
+        .row select { flex: 1; min-width: 0; }
+        .row input { width: 80px; }
+        .row button, .small-btn { width: auto; padding: 12px 16px; }
+        .cart-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+        .cart-table td { padding: 8px 4px; border-bottom: 1px solid #eee; vertical-align: middle; }
+        .cart-table td.num { text-align: right; white-space: nowrap; }
+        .qty-btn {
+            width: 30px; padding: 4px 0; background: #edf2f7; color: #2d3748;
+            font-weight: bold; border-radius: 4px;
+        }
+        .qty-btn:hover { background: #e2e8f0; }
+        .remove-btn { background: none; color: #e53e3e; width: auto; padding: 4px 8px; }
+        .remove-btn:hover { background: #fff5f5; }
+        .cart-total { text-align: right; font-size: 1.15rem; font-weight: bold; margin-bottom: 20px; }
+        .empty-cart { color: #718096; margin-bottom: 20px; }
+        button:disabled { background: #a0aec0; cursor: not-allowed; }
     </style>
 </head>
 <body>
@@ -91,16 +111,27 @@
     </div>
     
     <div class="card">
-        <h2>Place an Order</h2>
+        <h2>New Order</h2>
         <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
         
         <div class="form-group">
-            <label for="menuSelect">Select Menu Item:</label>
-            <select id="menuSelect">
-                <option>Loading menu...</option>
-            </select>
+            <label for="menuSelect">Add Menu Item:</label>
+            <div class="row">
+                <select id="menuSelect">
+                    <option>Loading menu...</option>
+                </select>
+                <input type="number" id="quantity" value="1" min="1" max="99" aria-label="Quantity">
+                <button onclick="addToCart()">Add</button>
+            </div>
         </div>
-        
+
+        <h3 style="margin-bottom: 10px;">Cart</h3>
+        <div id="cartEmpty" class="empty-cart">Cart is empty.</div>
+        <table class="cart-table" id="cartTable" hidden>
+            <tbody id="cartBody"></tbody>
+        </table>
+        <div class="cart-total" id="cartTotal" hidden></div>
+
         <div class="form-group">
             <label for="cardNumber">Credit Card Number:</label>
             <!-- maxlength 23 = 19 digits + spaces; inputmode shows a number pad on phones -->
@@ -109,12 +140,22 @@
             <p class="hint">Simulated payments. Test cards: 4242 4242 4242 4242 (approved),
                 4000 0000 0000 0002 (declined).</p>
         </div>
-        
-        <button onclick="submitOrder()">Submit Order</button>
+
+        <button id="checkoutBtn" onclick="submitCheckout()" disabled>Checkout</button>
         <div id="status"></div>
     </div>
 
     <script>
+        const MAX_QUANTITY = 99;
+        const prices = {};   // item name -> price in dollars, for showing the cart total
+        let cart = [];       // [{name, quantity}]; the server re-prices everything at checkout
+
+        function setStatus(text, color) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.style.color = color;
+            statusDiv.textContent = text;
+        }
+
         // 1. Fetch Menu from Python API on page load
         async function loadMenu() {
             const selectEl = document.getElementById('menuSelect');
@@ -134,6 +175,7 @@
                 }
 
                 menuItems.forEach(item => {
+                    prices[item.name] = item.price;
                     const opt = document.createElement('option');
                     opt.value = item.name;
                     opt.textContent = `${item.name} ($${item.price.toFixed(2)}) — [${item.category}]`;
@@ -145,48 +187,137 @@
             }
         }
 
-        // 2. Send Order Payload to Python API
-        async function submitOrder() {
-            const itemName = document.getElementById('menuSelect').value;
+        // 2. Cart: add / change quantity / remove, then redraw
+        function addToCart() {
+            const name = document.getElementById('menuSelect').value;
+            const qtyInput = document.getElementById('quantity');
+            const quantity = parseInt(qtyInput.value, 10);
+            if (!(name in prices)) return;
+            if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+                setStatus(`⚠️ Quantity must be 1 to ${MAX_QUANTITY}.`, "#e53e3e");
+                return;
+            }
+            const existing = cart.find(line => line.name === name);
+            if (existing) {
+                existing.quantity = Math.min(MAX_QUANTITY, existing.quantity + quantity);
+            } else {
+                cart.push({ name, quantity });
+            }
+            qtyInput.value = 1;
+            setStatus("", "");
+            renderCart();
+        }
+
+        function changeQuantity(index, delta) {
+            const line = cart[index];
+            line.quantity = Math.min(MAX_QUANTITY, line.quantity + delta);
+            if (line.quantity < 1) cart.splice(index, 1);
+            renderCart();
+        }
+
+        function removeLine(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        function makeButton(label, className, onClick) {
+            const btn = document.createElement('button');
+            btn.textContent = label;
+            btn.className = className;
+            btn.onclick = onClick;
+            return btn;
+        }
+
+        // Built with textContent (not innerHTML) so item names can't inject HTML.
+        function renderCart() {
+            const body = document.getElementById('cartBody');
+            body.innerHTML = '';
+            let totalCents = 0;
+
+            cart.forEach((line, index) => {
+                // Work in cents so the displayed total matches the server's exactly.
+                const lineCents = Math.round(prices[line.name] * 100) * line.quantity;
+                totalCents += lineCents;
+
+                const tr = document.createElement('tr');
+                const nameTd = document.createElement('td');
+                nameTd.textContent = line.name;
+
+                const qtyTd = document.createElement('td');
+                qtyTd.className = 'num';
+                const qtySpan = document.createElement('span');
+                qtySpan.textContent = ` ${line.quantity} `;
+                qtyTd.append(
+                    makeButton('−', 'qty-btn', () => changeQuantity(index, -1)),
+                    qtySpan,
+                    makeButton('+', 'qty-btn', () => changeQuantity(index, 1)),
+                );
+
+                const priceTd = document.createElement('td');
+                priceTd.className = 'num';
+                priceTd.textContent = `$${(lineCents / 100).toFixed(2)}`;
+
+                const removeTd = document.createElement('td');
+                removeTd.className = 'num';
+                removeTd.append(makeButton('✕', 'remove-btn', () => removeLine(index)));
+
+                tr.append(nameTd, qtyTd, priceTd, removeTd);
+                body.appendChild(tr);
+            });
+
+            const empty = cart.length === 0;
+            document.getElementById('cartEmpty').hidden = !empty;
+            document.getElementById('cartTable').hidden = empty;
+            const totalEl = document.getElementById('cartTotal');
+            totalEl.hidden = empty;
+            totalEl.textContent = `Total: $${(totalCents / 100).toFixed(2)}`;
+            document.getElementById('checkoutBtn').disabled = empty;
+        }
+
+        // 3. Send the whole cart to the checkout API
+        async function submitCheckout() {
             const cardNumber = document.getElementById('cardNumber').value.trim();
-            const statusDiv = document.getElementById('status');
+            const button = document.getElementById('checkoutBtn');
+            if (cart.length === 0) return;
 
             // Quick format check for fast feedback. The server re-checks everything
             // (including the Luhn checksum); never trust the browser alone.
             const digits = cardNumber.replace(/[ -]/g, '');
             if (!/^\d{13,19}$/.test(digits)) {
-                statusDiv.style.color = "#e53e3e";
-                statusDiv.textContent = "⚠️ Card number must be 13 to 19 digits.";
+                setStatus("⚠️ Card number must be 13 to 19 digits.", "#e53e3e");
                 return;
             }
 
-            statusDiv.style.color = "#718096";
-            statusDiv.textContent = "Processing order...";
+            setStatus("Processing order...", "#718096");
+            button.disabled = true;  // stop double-clicks from charging twice
 
             try {
-                const response = await fetch('/api/order', {
+                const response = await fetch('/api/checkout', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ item_name: itemName, card_number: cardNumber })
+                    body: JSON.stringify({
+                        items: cart.map(line => ({ item_name: line.name, quantity: line.quantity })),
+                        card_number: cardNumber,
+                    })
                 });
 
                 const data = await response.json();
                 if (data.success) {
-                    statusDiv.style.color = "#38a169";
-                    statusDiv.textContent = `✅ ${data.message}`;
+                    setStatus(`✅ ${data.message} Total: $${data.total.toFixed(2)}`, "#38a169");
                     document.getElementById('cardNumber').value = '';
+                    cart = [];
                 } else {
-                    statusDiv.style.color = "#e53e3e";
-                    statusDiv.textContent = `❌ ${data.error}`;
+                    setStatus(`❌ ${data.error}`, "#e53e3e");
                 }
             } catch (err) {
-                statusDiv.style.color = "#e53e3e";
-                statusDiv.textContent = "❌ Failed to connect to backend server.";
+                setStatus("❌ Failed to connect to backend server.", "#e53e3e");
             }
+            renderCart();  // also re-enables the button if the cart still has items
         }
 
         // Load menu automatically when page opens
         loadMenu();
+        renderCart();
     </script>
 </body>
 </html>
