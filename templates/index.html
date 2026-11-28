@@ -1,144 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rajni Indian POS System</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-        body { 
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
-            background-color: #f4f6f8; 
-            color: #333;
-            padding: 40px 20px;
-        }
-        .header {
-            max-width: 600px;
-            margin: 0 auto 30px auto;
-            text-align: center;
-        }
-        .header h1 {
-            font-size: 2rem;
-            color: #2c3e50;
-            margin-bottom: 8px;
-        }
-        .card { 
-            max-width: 600px;
-            margin: 0 auto;
-            background: white; 
-            padding: 30px; 
-            border-radius: 12px; 
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05); 
-        }
-        .form-group {
-            margin-bottom: 20px;
-        }
-        label {
-            display: block;
-            font-weight: 600;
-            margin-bottom: 8px;
-            color: #4a5568;
-        }
-        select, input { 
-            width: 100%; 
-            padding: 12px; 
-            border-radius: 6px; 
-            border: 1px solid #cbd5e0; 
-            font-size: 1rem;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        select:focus, input:focus {
-            border-color: #3182ce;
-        }
-        button { 
-            width: 100%; 
-            padding: 14px; 
-            background: #27ae60; 
-            color: white; 
-            border: none; 
-            border-radius: 6px;
-            font-size: 1rem;
-            font-weight: bold; 
-            cursor: pointer; 
-            transition: background 0.2s;
-        }
-        button:hover { 
-            background: #219150; 
-        }
-        .hint {
-            margin-top: 6px;
-            font-size: 0.85rem;
-            color: #718096;
-        }
-        #status {
-            margin-top: 20px; 
-            font-weight: 600; 
-            text-align: center;
-            min-height: 24px;
-        }
-        .row {
-            display: flex;
-            gap: 10px;
-        }
-        .row select { flex: 1; min-width: 0; }
-        .row input { width: 80px; }
-        .row button, .small-btn { width: auto; padding: 12px 16px; }
-        .cart-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-        .cart-table td { padding: 8px 4px; border-bottom: 1px solid #eee; vertical-align: middle; }
-        .cart-table td.num { text-align: right; white-space: nowrap; }
-        .qty-btn {
-            width: 30px; padding: 4px 0; background: #edf2f7; color: #2d3748;
-            font-weight: bold; border-radius: 4px;
-        }
-        .qty-btn:hover { background: #e2e8f0; }
-        .remove-btn { background: none; color: #e53e3e; width: auto; padding: 4px 8px; }
-        .remove-btn:hover { background: #fff5f5; }
-        .cart-total { text-align: right; font-size: 1.15rem; font-weight: bold; margin-bottom: 20px; }
-        .empty-cart { color: #718096; margin-bottom: 20px; }
-        .header form { display: inline; }
-        .header button.logout { background: none; border: 0; color: #3182ce; padding: 0;
-                                font-size: 1rem; text-decoration: underline; cursor: pointer; width: auto; }
-        button:disabled { background: #a0aec0; cursor: not-allowed; }
-    </style>
+    {% include "_head.html" %}
+    <title>POS · Rajni Indian Cuisine</title>
 </head>
 <body>
+{% set active = "pos" %}
+{% include "_header.html" %}
+<main class="wrap wrap-narrow">
+    <p class="eyebrow">Point of sale · demo</p>
+    <h1>New order</h1>
 
-    <div class="header">
-        <h1>🍛 Rajni Indian Cuisine</h1>
-        <p>Point of Sale Web Terminal</p>
-        <p><a href="/orders">Sales dashboard →</a> ·
-            <form method="post" action="/logout" style="display:inline"><button type="submit" class="logout">Log out</button></form></p>
-    </div>
-    
     <div class="card">
-        <h2>New Order</h2>
-        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
-        
-        <div class="form-group">
-            <label for="menuSelect">Add Menu Item:</label>
-            <div class="row">
+        <div class="field">
+            <label for="menuSelect">Add menu item</label>
+            <div class="pos-row">
                 <select id="menuSelect">
                     <option>Loading menu...</option>
                 </select>
                 <input type="number" id="quantity" value="1" min="1" max="99" aria-label="Quantity">
-                <button onclick="addToCart()">Add</button>
+                <button class="btn btn-outline" onclick="addToCart()">Add</button>
             </div>
         </div>
 
-        <h3 style="margin-bottom: 10px;">Cart</h3>
-        <div id="cartEmpty" class="empty-cart">Cart is empty.</div>
+        <h2>Cart</h2>
+        <p id="cartEmpty" class="muted">Cart is empty.</p>
         <table class="cart-table" id="cartTable" hidden>
             <tbody id="cartBody"></tbody>
         </table>
         <div class="cart-total" id="cartTotal" hidden></div>
 
-        <div class="form-group">
-            <label for="cardNumber">Credit Card Number:</label>
+        <div class="field">
+            <label for="cardNumber">Card number</label>
             <!-- maxlength 23 = 19 digits + spaces; inputmode shows a number pad on phones -->
             <input type="password" id="cardNumber" placeholder="Enter card number"
                    maxlength="23" inputmode="numeric" autocomplete="off">
@@ -146,9 +39,10 @@
                 4000 0000 0000 0002 (declined).</p>
         </div>
 
-        <button id="checkoutBtn" onclick="submitCheckout()" disabled>Checkout</button>
-        <div id="status"></div>
+        <button id="checkoutBtn" class="btn btn-primary btn-block" onclick="submitCheckout()" disabled>Checkout</button>
+        <div id="status" class="status" role="status"></div>
     </div>
+</main>
 
     <script>
         const MAX_QUANTITY = 99;
@@ -199,7 +93,7 @@
             const quantity = parseInt(qtyInput.value, 10);
             if (!(name in prices)) return;
             if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
-                setStatus(`⚠️ Quantity must be 1 to ${MAX_QUANTITY}.`, "#e53e3e");
+                setStatus(`⚠️ Quantity must be 1 to ${MAX_QUANTITY}.`, "#b01621");
                 return;
             }
             const existing = cart.find(line => line.name === name);
@@ -289,11 +183,11 @@
             // (including the Luhn checksum); never trust the browser alone.
             const digits = cardNumber.replace(/[ -]/g, '');
             if (!/^\d{13,19}$/.test(digits)) {
-                setStatus("⚠️ Card number must be 13 to 19 digits.", "#e53e3e");
+                setStatus("⚠️ Card number must be 13 to 19 digits.", "#b01621");
                 return;
             }
 
-            setStatus("Processing order...", "#718096");
+            setStatus("Processing order...", "#6a5546");
             button.disabled = true;  // stop double-clicks from charging twice
 
             try {
@@ -308,14 +202,14 @@
 
                 const data = await response.json();
                 if (data.success) {
-                    setStatus(`✅ ${data.message} Total: $${data.total.toFixed(2)}`, "#38a169");
+                    setStatus(`✅ ${data.message} Total: $${data.total.toFixed(2)}`, "#2f6b3a");
                     document.getElementById('cardNumber').value = '';
                     cart = [];
                 } else {
-                    setStatus(`❌ ${data.error}`, "#e53e3e");
+                    setStatus(`❌ ${data.error}`, "#b01621");
                 }
             } catch (err) {
-                setStatus("❌ Failed to connect to backend server.", "#e53e3e");
+                setStatus("❌ Failed to connect to backend server.", "#b01621");
             }
             renderCart();  // also re-enables the button if the cart still has items
         }

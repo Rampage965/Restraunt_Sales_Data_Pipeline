@@ -1,0 +1,191 @@
+/* Rajni POS owner pages (login, POS, dashboard, food costs).
+   Colors, fonts, buttons and the red header + toran strip are copied from the public
+   website (site/assets/css/style.css) so both feel like one product. If you change a
+   brand color there, change it here too. Mobile-first: base styles are for phones. */
+
+:root {
+  --cream: #fbf4e8;
+  --cream-2: #f4e7d2;
+  --paper: #fffaf2;
+  --ink: #2b1a12;
+  --ink-soft: #6a5546;
+  --red: #c41e24;
+  --red-text: #b01621;
+  --red-deep: #8a1219;
+  --saffron: #e9a23b;
+  --saffron-2: #f3b955;
+  --turmeric: #c9830a;
+  --leaf: #2f6b3a;
+  --line: #e6d5bb;
+  --radius: 14px;
+  --shadow: 0 10px 30px rgba(70, 30, 10, .12);
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--cream); color: var(--ink);
+  font: 400 1rem/1.5 var(--font-body);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+img { max-width: 100%; display: block; height: auto; }
+a { color: var(--red-deep); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.15; margin: 0 0 .5em; color: var(--red-text); }
+h1 { font-size: clamp(1.7rem, 6vw, 2.4rem); }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.1rem; }
+p { margin: 0 0 1em; }
+:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding-inline: 16px; }
+.wrap-narrow { max-width: 640px; }
+main { padding-block: 20px 40px; }
+.eyebrow { font-weight: 800; text-transform: uppercase; letter-spacing: .14em; font-size: .75rem; color: var(--turmeric); margin-bottom: .4em; }
+.muted, .note { color: var(--ink-soft); font-size: .9rem; }
+.note { margin: 10px 0 0; line-height: 1.5; }
+
+/* ---------- Header (same look as the website) ---------- */
+.site-header { position: sticky; top: 0; z-index: 50; background: var(--red); color: #fff; padding-top: env(safe-area-inset-top, 0px); }
+.header-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 60px; padding-block: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 700 1.1rem/1.1 var(--font-display); }
+.brand img { width: 36px; height: 36px; }
+.brand small { display: block; font: 700 .7rem/1.2 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--saffron-2); }
+.toran {
+  height: 10px;
+  background:
+    radial-gradient(circle at 10px 0, var(--saffron) 5px, transparent 5.5px) 0 0 / 20px 10px repeat-x,
+    linear-gradient(var(--red-deep), var(--red-deep));
+}
+/* App nav: always visible (only 3-4 links), scrolls sideways on very narrow phones. */
+.app-nav { display: flex; align-items: center; gap: 4px; overflow-x: auto; margin-inline: -6px; }
+.app-nav a, .app-nav button {
+  color: #fff; text-decoration: none; font: 700 .95rem/1 var(--font-body); white-space: nowrap;
+  padding: 12px 10px; background: none; border: 0; cursor: pointer; border-radius: 8px;
+}
+.app-nav a:hover, .app-nav button:hover { background: rgba(255,255,255,.12); }
+.app-nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; text-decoration-color: var(--saffron-2); }
+.app-nav form { margin: 0; }
+
+/* ---------- Buttons & forms ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5em;
+  min-height: 48px; padding: 0 22px; border-radius: 999px;
+  font: 800 1rem/1 var(--font-body); text-decoration: none; cursor: pointer;
+  border: 2px solid transparent; transition: background .15s;
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--saffron); color: #2b1407; box-shadow: 0 6px 18px rgba(201, 131, 10, .35); }
+.btn-primary:hover { background: var(--saffron-2); }
+.btn-outline { border-color: var(--red-text); color: var(--red-text); background: transparent; }
+.btn-outline:hover { background: var(--red-text); color: #fff; }
+.btn-block { width: 100%; }
+.btn:disabled { background: #d9ccb8; color: #7a6a5c; box-shadow: none; cursor: not-allowed; }
+
+label { display: block; font-weight: 700; font-size: .9rem; color: var(--ink-soft); margin-bottom: 6px; }
+input, select {
+  width: 100%; min-height: 48px; padding: 10px 12px; font: 400 1rem var(--font-body); /* 16px+ stops iOS zoom */
+  color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: 10px;
+}
+input:focus, select:focus { border-color: var(--saffron); outline: none; box-shadow: 0 0 0 3px rgba(233,162,59,.3); }
+.field { margin-bottom: 18px; }
+
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); margin-bottom: 18px; }
+.alert { padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-weight: 600; }
+.alert-error { background: #fdecea; color: var(--red-deep); border: 1px solid #f3b6b1; }
+.alert-ok { background: #e9f4ea; color: var(--leaf); border: 1px solid #b9dbbe; }
+.status { min-height: 1.5em; font-weight: 700; margin-top: 14px; text-align: center; }
+.status.is-error { color: var(--red-text); }
+.status.is-ok { color: var(--leaf); }
+
+/* ---------- Tables ---------- */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-height: 460px; overflow-y: auto; margin-inline: -4px; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+th { position: sticky; top: 0; z-index: 1; background: var(--paper); color: var(--ink-soft); font-weight: 800; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* First column stays put while the rest scrolls sideways on a phone. */
+.sticky-first td:first-child, .sticky-first th:first-child { position: sticky; left: 0; background: var(--paper); }
+.sticky-first th:first-child { z-index: 2; }
+.sticky-first td:first-child { white-space: normal; min-width: 9em; max-width: 13em; font-weight: 700; }
+
+/* ---------- Login ---------- */
+.login-card { max-width: 380px; margin: 8vh auto 0; text-align: center; }
+.login-card img { width: 72px; height: 72px; margin: 0 auto 10px; }
+.login-card form { text-align: left; margin-top: 18px; }
+
+/* ---------- Dashboard ---------- */
+.page-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.page-head h1 { margin: 0; }
+.range-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.range-form label { margin: 0; font-size: .8rem; }
+.range-form .btn { grid-column: 1 / -1; }
+.presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; max-width: 460px; }
+.presets a { font-weight: 700; font-size: .9rem; padding: 10px 4px; text-align: center; white-space: nowrap; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; text-decoration: none; color: var(--ink); }
+.presets a:hover { border-color: var(--saffron); }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.kpi { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); }
+.kpi .label { font-size: .72rem; font-weight: 800; color: var(--turmeric); text-transform: uppercase; letter-spacing: .1em; }
+.kpi .value { font: 700 clamp(1.3rem, 5.5vw, 1.8rem)/1.2 var(--font-display); color: var(--ink); margin-top: 4px; font-variant-numeric: tabular-nums; }
+/* Capped so the charts (drawn for phones) don't blow up to giant text on desktop. */
+.chart img { width: 100%; max-width: 760px; height: auto; margin-inline: auto; border-radius: 6px; }
+.chart-grid { display: grid; gap: 0 18px; }
+/* Grid items default to min-width:auto, which lets a wide table or chart push the card
+   past the screen edge on a phone. 0 makes them shrink and scroll inside instead. */
+.chart-grid > *, .kpis > * { min-width: 0; }
+.rule { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; background: var(--cream-2); padding: 2px 6px; border-radius: 4px; }
+details summary { cursor: pointer; color: var(--red-deep); font-weight: 700; margin-top: 12px; padding-block: 6px; }
+
+/* ---------- Food costs ---------- */
+.cost-cat { margin: 22px 0 8px; font-size: 1.15rem; }
+.cost-row {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name name" "cost margin";
+  gap: 6px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.cost-row:last-child { border-bottom: 0; }
+.cost-name { grid-area: name; font-weight: 700; }
+.cost-name .muted { font-weight: 400; }
+.cost-input { grid-area: cost; display: flex; align-items: center; gap: 6px; max-width: 170px; }
+.cost-input input { text-align: right; font-variant-numeric: tabular-nums; }
+.cost-input input.is-invalid { border-color: var(--red); background: #fdecea; }
+.cost-input input.is-changed { border-color: var(--saffron); }
+.margin { grid-area: margin; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 5.5em; }
+.margin.good { color: var(--leaf); }
+.margin.ok { color: var(--turmeric); }
+.margin.bad { color: var(--red-text); }
+.cost-error { grid-column: 1 / -1; color: var(--red-text); font-size: .85rem; font-weight: 700; }
+/* Save bar sticks to the bottom so it's always reachable while scrolling a long menu. */
+.save-bar {
+  position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--paper); border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -8px 20px rgba(70, 30, 10, .08);
+}
+.save-bar .status { margin: 0; text-align: left; flex: 1; font-size: .9rem; }
+
+/* ---------- POS page ---------- */
+/* Phone: dish dropdown gets its own full-width row (names are long), qty + Add below. */
+.pos-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pos-row select { flex: 1 1 100%; min-width: 0; }
+.pos-row input { width: 76px; flex: none; }
+.pos-row .btn { flex: 1; }
+.cart-table td { white-space: normal; vertical-align: middle; }
+.qty-btn { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; font: 800 1rem var(--font-body); cursor: pointer; color: var(--ink); }
+.remove-btn { background: none; border: 0; color: var(--red-text); font-size: 1rem; cursor: pointer; padding: 8px; }
+.cart-total { text-align: right; font: 700 1.25rem var(--font-display); margin: 12px 0 20px; }
+.hint { margin-top: 6px; font-size: .85rem; color: var(--ink-soft); }
+
+/* ---------- Wider screens ---------- */
+@media (min-width: 640px) {
+  .card { padding: 24px; }
+  .range-form { grid-template-columns: 1fr 1fr auto; }
+  .range-form .btn { grid-column: auto; }
+  .kpis { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .pos-row select { flex-basis: 0; }
+  .pos-row .btn { flex: none; }
+  .cost-row { grid-template-columns: 1fr 170px 6em; grid-template-areas: "name cost margin"; }
+}
+@media (min-width: 900px) {
+  .chart-grid { grid-template-columns: 1fr 1fr; }
+}

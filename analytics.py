@@ -18,6 +18,7 @@ import matplotlib
 matplotlib.use("Agg")  # no GUI: we're drawing inside a web server
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+import matplotlib.dates as mdates
 import numpy as np
 import pandas as pd
 
@@ -290,66 +291,78 @@ def summarize(orders, items):
 
 # ---------------------------------------------------------------- charts
 
-# Palette: one blue for single-series charts, blue + orange when comparing two measures.
-BLUE, ORANGE = "#257de0", "#f47230"
-TEXT, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
+# Palette matches the restaurant website (site/assets/css/style.css): brand red for
+# single-series charts, red + saffron when comparing two measures, on the cards' paper color.
+RED, SAFFRON = "#c41e24", "#e9a23b"
+TEXT, MUTED, GRID, PAPER = "#2b1a12", "#6a5546", "#eadcc6", "#fffaf2"
+# Charts are drawn narrow (6.4in) with large text so they stay readable when a phone
+# shrinks the image to ~360px wide; desktop shows them at their natural size.
+CHART_W = 6.4
 
 
 def _style(ax, title):
     """Recessive axes: no top/right spines, light horizontal grid, muted tick labels."""
-    ax.set_title(title, loc="left", fontsize=12, color=TEXT, pad=10)
+    ax.set_title(title, loc="left", fontsize=14, fontweight="bold", color=TEXT, pad=10)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         ax.spines[side].set_color(GRID)
-    ax.tick_params(colors=MUTED, labelsize=9, length=0)
+    ax.tick_params(colors=MUTED, labelsize=11, length=0)
     ax.set_axisbelow(True)
+    ax.set_facecolor(PAPER)
 
 
 def _to_base64(fig):
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=110, bbox_inches="tight", facecolor="white")
+    fig.savefig(buf, format="png", dpi=150, bbox_inches="tight", facecolor=PAPER)
     plt.close(fig)  # free memory: figures otherwise pile up in a long-running server
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 def chart_daily_revenue(daily):
-    fig, ax = plt.subplots(figsize=(9, 3.2))
+    fig, ax = plt.subplots(figsize=(CHART_W, 3.4))
     _style(ax, "Daily revenue")
     if not daily.empty:
-        ax.plot(pd.to_datetime(daily["date"]), daily["revenue_dollars"], color=BLUE, linewidth=2)
+        ax.plot(pd.to_datetime(daily["date"]), daily["revenue_dollars"], color=RED, linewidth=2)
         ax.fill_between(pd.to_datetime(daily["date"]), daily["revenue_dollars"],
-                        color=BLUE, alpha=0.08)
+                        color=RED, alpha=0.08)
     ax.yaxis.set_major_formatter(mticker.StrMethodFormatter("${x:,.0f}"))
     ax.grid(axis="y", color=GRID)
     ax.set_ylim(bottom=0)
-    fig.autofmt_xdate()
+    # Short labels ("Sep", "08", ...) instead of rotated full dates: fits a phone screen.
+    locator = mdates.AutoDateLocator(maxticks=6)
+    ax.xaxis.set_major_locator(locator)
+    formatter = mdates.ConciseDateFormatter(locator)
+    formatter.offset_formats = [""] * 6  # drop the "2026-Dec" label in the corner
+    ax.xaxis.set_major_formatter(formatter)
     return _to_base64(fig)
 
 
 def chart_category(categories):
     """Horizontal grouped bars: revenue vs gross margin per category (same $ axis)."""
     cats = categories.iloc[::-1]  # largest at the top
-    fig, ax = plt.subplots(figsize=(9, 0.42 * max(len(cats), 1) + 1))
-    _style(ax, "Revenue and gross margin by category")
+    fig, ax = plt.subplots(figsize=(CHART_W - 1.8, 0.5 * max(len(cats), 1) + 1.2))  # narrower: category labels add ~2in on the left
+    _style(ax, "Revenue vs. margin by category")
     y = range(len(cats))
     h = 0.38
-    ax.barh([i + h / 2 for i in y], cats["revenue_dollars"], height=h, color=BLUE, edgecolor="white", linewidth=1,
+    ax.barh([i + h / 2 for i in y], cats["revenue_dollars"], height=h, color=RED, edgecolor=PAPER, linewidth=1,
             label="Revenue")
-    ax.barh([i - h / 2 for i in y], cats["gross_margin_dollars"], height=h, color=ORANGE, edgecolor="white", linewidth=1,
+    ax.barh([i - h / 2 for i in y], cats["gross_margin_dollars"], height=h, color=SAFFRON, edgecolor=PAPER, linewidth=1,
             label="Gross margin")
     ax.set_yticks(list(y), cats["category"])
-    ax.xaxis.set_major_formatter(mticker.StrMethodFormatter("${x:,.0f}"))
+    # "$20k" with at most 4 ticks: full "$20,000" labels overlap at phone width.
+    ax.xaxis.set_major_locator(mticker.MaxNLocator(4))
+    ax.xaxis.set_major_formatter(mticker.FuncFormatter(lambda x, _: f"${x / 1000:,.0f}k" if x else "$0"))
     ax.grid(axis="x", color=GRID)
-    ax.legend(frameon=False, fontsize=9, loc="lower right", labelcolor=TEXT)
+    ax.legend(frameon=False, fontsize=11, loc="lower right", labelcolor=TEXT)
     return _to_base64(fig)
 
 
 def chart_peak_hours(hours):
-    fig, ax = plt.subplots(figsize=(9, 3.2))
-    _style(ax, "Average orders per hour of day")
-    ax.bar(hours["hour"], hours["avg_orders_per_day"], color=BLUE, width=0.8)
-    ax.set_xticks(range(0, 24, 2), [f"{h:02d}:00" for h in range(0, 24, 2)])
+    fig, ax = plt.subplots(figsize=(CHART_W, 3.4))
+    _style(ax, "Avg orders per hour")
+    ax.bar(hours["hour"], hours["avg_orders_per_day"], color=RED, width=0.8)
+    ax.set_xticks(range(0, 24, 3), [f"{h:02d}:00" for h in range(0, 24, 3)])  # every 3h fits a phone
     ax.grid(axis="y", color=GRID)
     return _to_base64(fig)
 

@@ -1,78 +1,36 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rajni POS · Sales dashboard</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: #f4f6f8; color: #333; padding: 32px 16px;
-        }
-        .wrap { max-width: 1000px; margin: 0 auto; }
-        header { display: flex; flex-wrap: wrap; justify-content: space-between;
-                 align-items: baseline; gap: 12px; margin-bottom: 20px; }
-        h1 { font-size: 1.7rem; color: #2c3e50; }
-        h2 { font-size: 1.1rem; color: #2c3e50; margin-bottom: 12px; }
-        a { color: #3182ce; }
-        .card { background: white; padding: 20px; border-radius: 12px;
-                box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
-        form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-        form label { display: flex; flex-direction: column; font-size: .85rem;
-                     font-weight: 600; color: #4a5568; gap: 4px; }
-        form input { padding: 8px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 1rem; }
-        form button { padding: 9px 18px; border: 0; border-radius: 6px; background: #3182ce;
-                      color: white; font-size: 1rem; cursor: pointer; }
-        .error { background: #fff5f5; color: #c53030; border: 1px solid #feb2b2;
-                 padding: 12px; border-radius: 8px; margin-bottom: 20px; }
-        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-        .kpi { background: white; border-radius: 12px; padding: 16px;
-               box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        .kpi .label { font-size: .8rem; color: #666; text-transform: uppercase; letter-spacing: .04em; }
-        .kpi .value { font-size: 1.6rem; font-weight: 600; color: #191919; margin-top: 4px;
-                      font-variant-numeric: tabular-nums; }
-        .chart img { width: 100%; height: auto; display: block; }
-        .table-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; }
-        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-        th, td { padding: 7px 10px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
-        th { position: sticky; top: 0; background: white; color: #4a5568; font-weight: 600; }
-        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-        .rule { font-family: ui-monospace, Menlo, monospace; font-size: .8rem;
-                background: #edf2f7; padding: 2px 6px; border-radius: 4px; }
-        .note { font-size: .8rem; color: #666; margin-top: 10px; line-height: 1.5; }
-        .nav { display: flex; gap: 16px; align-items: baseline; }
-        .nav form { display: inline; }
-        .nav button.logout { background: none; color: #3182ce; padding: 0; font-size: 1rem;
-                             text-decoration: underline; }
-        details summary { cursor: pointer; color: #3182ce; font-size: .9rem; margin-top: 10px; }
-    </style>
+    {% include "_head.html" %}
+    <title>Sales · Rajni Indian Cuisine</title>
 </head>
 <body>
-<div class="wrap">
-    <header>
-        <h1>📊 Sales dashboard</h1>
-        <nav class="nav">
-            {% if demo_mode %}<a href="/">← Back to POS</a>{% endif %}
-            <form method="post" action="/logout" style="display:inline"><button type="submit" class="logout">Log out</button></form>
-        </nav>
-    </header>
+{% set active = "dashboard" %}
+{% include "_header.html" %}
+<main class="wrap">
+    <div class="page-head">
+        <div><p class="eyebrow">Sales dashboard</p><h1>How we're doing</h1></div>
+    </div>
 
     <div class="card">
         <!-- Plain GET form: the range lives in the URL, so a view can be bookmarked. -->
-        <form method="get" action="/orders">
+        <form method="get" action="/orders" class="range-form">
             <label>From <input type="date" name="start" value="{{ start }}"></label>
             <label>To <input type="date" name="end" value="{{ end }}"></label>
-            <button type="submit">Update</button>
+            <button type="submit" class="btn btn-primary">Update</button>
         </form>
+        <!-- One-tap ranges for the phone, so nobody has to fiddle with date pickers. -->
+        <nav class="presets" aria-label="Quick ranges">
+            {% for p in presets %}<a href="/orders?start={{ p.start }}&amp;end={{ p.end }}">{{ p.label }}</a>{% endfor %}
+        </nav>
     </div>
 
     {% if error %}
-        <div class="error">{{ error }}</div>
+        <div class="alert alert-error" role="alert">{{ error }}</div>
     {% else %}
     {% set s = report.summary %}
 
-    <div class="kpis" style="margin-bottom: 20px;">
+    <div class="kpis">
         <div class="kpi"><div class="label">Revenue</div><div class="value">${{ "{:,.2f}".format(s.revenue_dollars) }}</div></div>
         <div class="kpi"><div class="label">Orders</div><div class="value">{{ "{:,}".format(s.orders) }}</div></div>
         <div class="kpi"><div class="label">Avg order value</div><div class="value">${{ "{:,.2f}".format(s.aov_dollars) }}</div></div>
@@ -88,7 +46,7 @@
         <details>
             <summary>Weekly revenue table</summary>
             <div class="table-scroll">
-            <table>
+            <table class="sticky-first">
                 <tr><th>Week starting (Mon)</th><th class="num">Orders</th><th class="num">Revenue</th></tr>
                 {% for w in report.weekly.itertuples() %}
                 <tr><td>{{ w.week_start }}</td><td class="num">{{ w.orders }}</td><td class="num">${{ "{:,.2f}".format(w.revenue_dollars) }}</td></tr>
@@ -98,10 +56,11 @@
         </details>
     </div>
 
+    <div class="chart-grid">
     <div class="card chart">
         <img src="data:image/png;base64,{{ report.charts.category }}" alt="Bar chart of revenue and gross margin by category">
-        <div class="table-scroll" style="margin-top: 12px;">
-        <table>
+        <div class="table-scroll">
+        <table class="sticky-first">
             <tr><th>Category</th><th class="num">Units</th><th class="num">Revenue</th><th class="num">Food cost</th><th class="num">Gross margin</th><th class="num">Margin %</th></tr>
             {% for c in report.categories.itertuples() %}
             <tr><td>{{ c.category }}</td><td class="num">{{ "{:,}".format(c.units) }}</td>
@@ -118,11 +77,12 @@
         <img src="data:image/png;base64,{{ report.charts.hours }}" alt="Bar chart of average orders per hour of day">
         <p class="note">Averaged over days with at least one sale.</p>
     </div>
+    </div>
 
     <div class="card">
         <h2>Items by revenue</h2>
         <div class="table-scroll">
-        <table>
+        <table class="sticky-first">
             <tr><th>Item</th><th>Category</th><th class="num">Units</th><th class="num">Revenue</th><th class="num">Gross margin</th><th class="num">Margin %</th></tr>
             {% for i in report.item_table.itertuples() %}
             <tr><td>{{ i.item_name }}</td><td>{{ i.category }}</td><td class="num">{{ "{:,}".format(i.units) }}</td>
@@ -132,7 +92,7 @@
             {% endfor %}
         </table>
         </div>
-        <p class="note">Margins use each item's current cost from menu.json. "—" = no cost on file.</p>
+        <p class="note">Margins use each item's current cost (edit on the Food costs page). "—" = no cost on file.</p>
     </div>
 
     <div class="card">
@@ -141,7 +101,7 @@
             <p>Nothing unusual in this range.</p>
         {% else %}
         <div class="table-scroll">
-        <table>
+        <table class="sticky-first">
             <tr><th>Date</th><th>Order</th><th>Rule</th><th>Detail</th></tr>
             {% for a in report.anomalies.itertuples() %}
             <tr><td>{{ a.date }}</td><td>{{ "whole day" if a.rule == "low_volume_day" else "#%d"|format(a.order_id) }}</td>
@@ -160,6 +120,6 @@
     </div>
     {% endif %}
     {% endif %}
-</div>
+</main>
 </body>
 </html>

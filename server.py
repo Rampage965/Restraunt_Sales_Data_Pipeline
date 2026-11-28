@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta
@@ -163,8 +164,12 @@ def orders_page():
     start = start or (today - timedelta(days=DASHBOARD_DEFAULT_DAYS - 1)).isoformat()
     if not error and start > end:  # ISO dates compare correctly as strings
         error = "start must be on or before end."
+    presets = [  # one-tap ranges, mainly for checking on a phone
+        {"label": label, "start": (today - timedelta(days=days - 1)).isoformat(), "end": today.isoformat()}
+        for label, days in [("Today", 1), ("7 days", 7), ("30 days", 30), ("90 days", 90)]
+    ]
     if error:
-        return render_template('orders.html', error=error, start=start, end=end), 400
+        return render_template('orders.html', error=error, start=start, end=end, presets=presets), 400
 
     conn = pos.get_db_connection()
     try:
@@ -177,7 +182,93 @@ def orders_page():
         "low_day": int(analytics.LOW_DAY_FRACTION * 100),
         "open": analytics.OPEN_HOUR, "close": analytics.CLOSE_HOUR,
     }
-    return render_template('orders.html', report=report, start=start, end=end, rules=rules)
+    return render_template('orders.html', report=report, start=start, end=end, rules=rules,
+                           presets=presets)
+
+
+# --- Food-cost editor ---
+# Costs live in the database only. menu.json's "cost" is just the starting value for new
+# items (see pos.load_menu_from_json), so a restart never undoes an edit made here.
+# Only the cost column is ever changed; names, prices, descriptions and stock are left alone.
+
+MAX_COST = 9999.99
+# Plain non-negative decimal with at most 2 places: "3", "3.5", "3.50". No signs,
+# exponents ("1e2") or thousands separators.
+COST_PATTERN = re.compile(r"\d{1,4}(\.\d{1,2})?")
+
+
+def parse_cost(value):
+    """Returns (cost as float, None) or (None, error message)."""
+    if isinstance(value, bool):  # bool is an int subclass; True must not pass as 1
+        return None, "must be a number"
+    if isinstance(value, (int, float)):
+        value = repr(value)  # 1.5 -> "1.5", 1e-05 -> "1e-05" (rejected below)
+    if not isinstance(value, str):
+        return None, "must be a number"
+    value = value.strip()
+    if value.startswith("-"):
+        return None, "can't be negative"
+    if not COST_PATTERN.fullmatch(value):
+        return None, f"must be a dollar amount from 0 to {MAX_COST:,.2f} with at most 2 decimals"
+    return round(float(value), 2), None
+
+
+@app.route('/costs')
+def costs_page():
+    conn = pos.get_db_connection()
+    try:
+        # rowid = insertion order, i.e. the order of menu.json (same as the printed menu)
+        rows = conn.execute("SELECT category, name, price, cost FROM menu ORDER BY rowid").fetchall()
+    finally:
+        conn.close()
+    categories = {}  # categories in first-seen order, items as listed
+    for category, name, price, cost in rows:
+        categories.setdefault(category, []).append({"name": name, "price": price, "cost": cost})
+    return render_template('costs.html', categories=categories, max_cost=MAX_COST)
+
+
+# {"costs": [{"name": "Tomato Soup", "cost": "1.53"}, ...]}. All-or-nothing: if any entry
+# is invalid, nothing is saved and every problem is returned so the page can mark it.
+@app.route('/api/costs', methods=['POST'])
+def save_costs():
+    data, err = read_json_body()
+    if err:
+        return err
+    entries = data.get("costs")
+    if not isinstance(entries, list) or not entries:
+        return error_response("costs is required and must be a non-empty list.", 400)
+
+    conn = pos.get_db_connection()
+    try:
+        menu_names = {row[0] for row in conn.execute("SELECT name FROM menu")}
+    finally:
+        conn.close()
+    updates, problems = {}, {}
+    for i, entry in enumerate(entries):
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+            return error_response(f"costs[{i}] must be an object with a name.", 400)
+        name = entry["name"]
+        if name not in menu_names:
+            problems[name] = "is not on the menu"
+            continue
+        cost, message = parse_cost(entry.get("cost"))
+        if message:
+            problems[name] = message
+        else:
+            updates[name] = cost
+    if problems:
+        return jsonify({"success": False, "error": "Some costs are invalid; nothing was saved.",
+                        "problems": problems}), 400
+
+    conn = pos.get_db_connection()
+    try:
+        conn.executemany("UPDATE menu SET cost = ? WHERE name = ?",
+                         [(cost, name) for name, cost in updates.items()])
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({"success": True, "saved": len(updates),
+                    "message": f"Saved {len(updates)} cost{'s' if len(updates) != 1 else ''}."})
 
 
 # 3. API Endpoint to send menu to JavaScript

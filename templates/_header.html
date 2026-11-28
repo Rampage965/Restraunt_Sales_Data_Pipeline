@@ -1,0 +1,18 @@
+{# Red header + toran strip, same as the public website. Set `active` before including. #}
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="{{ url_for('orders_page') }}">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="36" height="36">
+      <span>Rajni Indian Cuisine<small>Owner</small></span>
+    </a>
+    {% if session.get("owner") %}
+    <nav class="app-nav" aria-label="Owner pages">
+      <a href="{{ url_for('orders_page') }}"{% if active == "dashboard" %} aria-current="page"{% endif %}>Sales</a>
+      <a href="{{ url_for('costs_page') }}"{% if active == "costs" %} aria-current="page"{% endif %}>Food costs</a>
+      {% if demo_mode %}<a href="{{ url_for('home') }}"{% if active == "pos" %} aria-current="page"{% endif %}>POS</a>{% endif %}
+      <form method="post" action="{{ url_for('logout') }}"><button type="submit">Log out</button></form>
+    </nav>
+    {% endif %}
+  </div>
+  <div class="toran" aria-hidden="true"></div>
+</header>

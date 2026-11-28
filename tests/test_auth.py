@@ -4,8 +4,8 @@ import pytest
 import server
 from conftest import OWNER_PASSWORD
 
-PROTECTED_PAGES = ["/", "/orders", "/orders?start=2026-01-01&end=2026-01-31"]
-PROTECTED_API = [("GET", "/api/menu"), ("POST", "/api/checkout"), ("POST", "/api/order")]
+PROTECTED_PAGES = ["/", "/orders", "/costs", "/orders?start=2026-01-01&end=2026-01-31"]
+PROTECTED_API = [("GET", "/api/menu"), ("POST", "/api/costs"), ("POST", "/api/checkout"), ("POST", "/api/order")]
 
 
 def test_every_route_is_protected_except_login_and_static(client):

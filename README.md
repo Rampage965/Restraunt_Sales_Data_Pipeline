@@ -31,7 +31,9 @@ menu.json ─┬─> scripts/build_site.py ─> site/public/  (static site, Netl
 - **`server.py`**: Flask app. Handles login, the dashboard, and the demo ordering/checkout API.
 - **`pos_system.py`**: database logic (parameterized SQL, prices stored in cents), the simulated card processor (Luhn check, HMAC-SHA256 card tokens, only the token + last 4 digits are stored), and a terminal POS (`python pos_system.py`).
 - **`analytics.py`**: pure, testable functions for daily/weekly revenue, revenue and margin by item and category, peak hours, average order value, and anomaly detection (z-score on log order totals + rule flags). Charts are rendered as PNGs on the server, so there's no JS chart library.
-- **`scripts/`**: `build_site.py` (website), `seed_data.py` (demo data, ~90 days with rushes and anomalies), `set_password.py` (owner login).
+- **`scripts/`**: `build_site.py` (website), `seed_data.py` (demo data, ~90 days with rushes and anomalies), `set_password.py` (owner login), `backup_db.py` (daily DB backup).
+- **Food costs** live in the database and are edited on the `/costs` page. The `cost` in `menu.json` is only the starting value for new items; reloading the menu never overwrites a cost already in the DB.
+- **Styling**: `static/app.css` reuses the public website's colors, fonts and header, so the owner pages and the site look like one product. All pages are mobile-first.
 - No frontend frameworks: Jinja2 templates + vanilla JS.
 
 ## Local setup (dashboard)
@@ -66,6 +68,8 @@ Test cards (demo checkout): `4242 4242 4242 4242` approves, `4000 0000 0000 0002
 |---|---|---|
 | `/login`, `/logout` | GET/POST, POST | The only public page is `/login` |
 | `/orders?start=YYYY-MM-DD&end=YYYY-MM-DD` | GET | Sales dashboard (default: last 90 days) |
+| `/costs` | GET | Food-cost editor with live margin % |
+| `/api/costs` | POST | Save costs: `{"costs": [{"name": "...", "cost": "1.50"}]}`. Non-negative, max 2 decimals; all-or-nothing |
 | `/` | GET | Demo ordering page (DEMO_MODE only) |
 | `/api/menu` | GET | Menu as JSON |
 | `/api/checkout` | POST | Cart checkout with a simulated card payment (DEMO_MODE only) |
@@ -79,7 +83,7 @@ Every route except `/login` requires the owner login. API errors return JSON wit
 python -m pytest
 ```
 
-The tests cover checkout validation, a check that full card numbers are never stored, analytics math on known data, login protection on every page, and the site build. They use throwaway secrets and a temp DB, so no `.env` is needed and real data is never touched. GitHub Actions (`.github/workflows/tests.yml`) runs them on every push and pull request.
+The tests cover checkout validation, a check that full card numbers are never stored, analytics math on known data, login protection on every page, cost-editor validation (and that edited costs survive a restart), DB backups, and the site build. They use throwaway secrets and a temp DB, so no `.env` is needed and real data is never touched. GitHub Actions (`.github/workflows/tests.yml`) runs them on every push and pull request.
 
 ## Deploy: public website (Netlify)
 
@@ -115,4 +119,16 @@ The site is prebuilt and committed. Netlify only serves `site/public/` (see `net
 5. **Updating:** `git pull` (plus `pip install -r requirements.txt` if it changed), then Reload. The `.env` file and the database are gitignored, so a pull never overwrites them.
 6. **Public demo copy:** set up a second web app (or a second account) with `DEMO_MODE=1`, `DATABASE=demo.db`, and run `python scripts/seed_data.py`. Never point it at the real DB.
 
-The database is a single SQLite file in the project folder. To back it up, download it from PythonAnywhere's Files tab.
+### Daily database backup
+
+The database is a single SQLite file in the project folder. `scripts/backup_db.py` copies it to
+`backups/<db name>-YYYY-MM-DD.db` and keeps the newest 14 (`backups/` is gitignored). To run it daily:
+
+1. PythonAnywhere **Tasks** tab → *Scheduled tasks* → pick a time when the restaurant is closed (e.g. 04:00 UTC).
+2. Command:
+   ```bash
+   /home/<username>/Restraunt_Sales_Data_Pipeline/.venv/bin/python /home/<username>/Restraunt_Sales_Data_Pipeline/scripts/backup_db.py
+   ```
+3. Check the task log after the first run; it prints the backup's path.
+
+Backups live on the same server as the database, so also download one from the **Files** tab now and then for an off-site copy.

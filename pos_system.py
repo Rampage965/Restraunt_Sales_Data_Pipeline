@@ -217,14 +217,17 @@ def load_menu_from_json(json_file="menu.json"):
                         price=excluded.price,
                         description=excluded.description,
                         in_stock=excluded.in_stock,
-                        cost=excluded.cost
+                        -- Costs live in the DB (edited on the Food costs page). menu.json's
+                        -- cost is only the starting value: it fills in a NEW item or one
+                        -- with no cost yet, and never overwrites a cost already in the DB.
+                        cost=COALESCE(menu.cost, excluded.cost)
                 ''', (
                     item.get("category", "General"),
                     item.get("name"),
                     item.get("price"),
                     item.get("description", ""),
                     1 if item.get("in_stock", True) else 0,
-                    item.get("cost"),  # None if missing: margin is then unknown, not 100%
+                    item.get("cost"),  # starting cost only; None if missing (margin unknown, not 100%)
                 ))
 
             conn.commit()

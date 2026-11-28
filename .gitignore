@@ -11,3 +11,6 @@ daily_ledger_*.json
 venv/
 .venv/
 .DS_Store
+
+# Database backups (contain sales data)
+backups/

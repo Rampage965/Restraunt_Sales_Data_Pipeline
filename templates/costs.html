@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include "_head.html" %}
+    <title>Food costs · Rajni Indian Cuisine</title>
+</head>
+<body>
+{% set active = "costs" %}
+{% include "_header.html" %}
+<main class="wrap wrap-narrow">
+    <p class="eyebrow">Food-cost editor</p>
+    <h1>What each dish costs to make</h1>
+    <p class="muted">Enter the ingredient cost per plate. Margin updates as you type
+        (green 65%+, amber 50–65%, red under 50%). Only the cost is changed; prices and the menu stay the same.</p>
+
+    <form id="costForm" class="card" novalidate>
+        {% for category, items in categories.items() %}
+        <h2 class="cost-cat">{{ category }}</h2>
+        {% for item in items %}
+        {# data-* attributes carry the original values; the script compares against them. #}
+        <div class="cost-row" data-name="{{ item.name }}" data-price="{{ item.price }}">
+            <div class="cost-name">{{ item.name }} <span class="muted">· ${{ "%.2f"|format(item.price) }}</span></div>
+            <div class="cost-input">
+                <span aria-hidden="true">$</span>
+                <input type="text" inputmode="decimal" autocomplete="off"
+                       aria-label="Food cost for {{ item.name }}"
+                       value="{{ '%.2f'|format(item.cost) if item.cost is not none else '' }}"
+                       data-original="{{ '%.2f'|format(item.cost) if item.cost is not none else '' }}">
+            </div>
+            <div class="margin" aria-live="polite"></div>
+            <div class="cost-error" hidden></div>
+        </div>
+        {% endfor %}
+        {% endfor %}
+    </form>
+</main>
+
+<div class="save-bar">
+    <div id="status" class="status" role="status">No changes.</div>
+    <button type="submit" form="costForm" id="saveBtn" class="btn btn-primary" disabled>Save</button>
+</div>
+
+<script>
+    // Same rule as the server (server.py COST_PATTERN): 0 to 9999.99, at most 2 decimals.
+    // The server re-checks everything; this is only for instant feedback.
+    const COST_RE = /^\d{1,4}(\.\d{1,2})?$/;
+    const rows = Array.from(document.querySelectorAll('.cost-row'));
+    const statusEl = document.getElementById('status');
+    const saveBtn = document.getElementById('saveBtn');
+
+    function setStatus(text, kind) {
+        statusEl.textContent = text;
+        statusEl.className = 'status' + (kind ? ' is-' + kind : '');
+    }
+
+    function showError(row, message) {
+        const box = row.querySelector('.cost-error');
+        box.textContent = message || '';
+        box.hidden = !message;
+        row.querySelector('input').classList.toggle('is-invalid', !!message);
+    }
+
+    // Recompute one row's margin and validity. Returns "invalid", "changed" or "same".
+    function updateRow(row) {
+        const input = row.querySelector('input');
+        const marginEl = row.querySelector('.margin');
+        const value = input.value.trim();
+        const price = parseFloat(row.dataset.price);
+        const changed = value !== input.dataset.original;
+        input.classList.toggle('is-changed', changed);
+
+        if (value.startsWith('-')) {
+            showError(row, "Cost can't be negative.");
+        } else if (!COST_RE.test(value)) {
+            showError(row, value === '' ? 'Enter a cost.' : 'Use a dollar amount like 2.50 (max 2 decimals).');
+        } else {
+            showError(row, '');
+            // Margin % = (price - cost) / price. Works in cents to avoid float noise.
+            const priceCents = Math.round(price * 100);
+            const costCents = Math.round(parseFloat(value) * 100);
+            const pct = priceCents > 0 ? (priceCents - costCents) / priceCents * 100 : 0;
+            marginEl.textContent = pct.toFixed(1) + '%';
+            marginEl.className = 'margin ' + (pct >= 65 ? 'good' : pct >= 50 ? 'ok' : 'bad');
+            return changed ? 'changed' : 'same';
+        }
+        marginEl.textContent = '—';
+        marginEl.className = 'margin';
+        return 'invalid';
+    }
+
+    function refresh() {
+        const states = rows.map(updateRow);
+        const invalid = states.filter(s => s === 'invalid').length;
+        const changed = states.filter(s => s === 'changed').length;
+        saveBtn.disabled = invalid > 0 || changed === 0;
+        if (invalid) setStatus(`${invalid} cost${invalid > 1 ? 's need' : ' needs'} fixing.`, 'error');
+        else if (changed) setStatus(`${changed} unsaved change${changed > 1 ? 's' : ''}.`, '');
+        else setStatus('No changes.', '');
+    }
+
+    rows.forEach(row => row.querySelector('input').addEventListener('input', refresh));
+
+    document.getElementById('costForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        refresh();
+        if (saveBtn.disabled) return;
+        const changedRows = rows.filter(r => {
+            const input = r.querySelector('input');
+            return input.value.trim() !== input.dataset.original;
+        });
+        saveBtn.disabled = true;  // no double-submits
+        setStatus('Saving…', '');
+        try {
+            const response = await fetch('/api/costs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ costs: changedRows.map(r => ({
+                    name: r.dataset.name, cost: r.querySelector('input').value.trim() })) }),
+            });
+            if (response.status === 401) { window.location = '/login?next=/costs'; return; }
+            const data = await response.json();
+            if (!data.success) {
+                // Mark each row the server rejected (problems is {item name: message}).
+                Object.entries(data.problems || {}).forEach(([name, message]) => {
+                    const row = rows.find(r => r.dataset.name === name);
+                    if (row) showError(row, 'Cost ' + message + '.');
+                });
+                setStatus(data.error, 'error');
+                saveBtn.disabled = false;
+                return;
+            }
+            // Saved: the typed values become the new originals (normalized to 2 decimals).
+            changedRows.forEach(r => {
+                const input = r.querySelector('input');
+                input.value = parseFloat(input.value).toFixed(2);
+                input.dataset.original = input.value;
+            });
+            refresh();
+            setStatus('✓ ' + data.message, 'ok');
+        } catch (err) {
+            setStatus("Couldn't reach the server. Nothing was saved.", 'error');
+            saveBtn.disabled = false;
+        }
+    });
+
+    // Warn before leaving with unsaved edits.
+    window.addEventListener('beforeunload', (event) => {
+        if (rows.some(r => r.querySelector('input').classList.contains('is-changed'))) event.preventDefault();
+    });
+
+    refresh();
+</script>
+</body>
+</html>
