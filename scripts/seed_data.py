@@ -64,7 +64,7 @@ ITEM_WEIGHTS = {
 }
 CATEGORY_DEFAULT_WEIGHT = {
     "Beverages": 4, "Tandoor Breads": 4, "Non Veg Curries": 4,
-    "Signature Specials (Briyani)": 4, "Dosa Specials": 3, "Veg Curries": 3,
+    "Signature Specials (Biryani)": 4, "Dosa Specials": 3, "Veg Curries": 3,
     "Non Veg Appetizers": 2.5, "Veg Appetizers": 2, "Tandoor Specials": 2.5,
     "Desserts": 2, "Soups": 1.5,
 }

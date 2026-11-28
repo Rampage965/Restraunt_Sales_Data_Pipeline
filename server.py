@@ -1,7 +1,9 @@
 import os
+from datetime import datetime, timedelta
 
 from flask import Flask, jsonify, request, render_template
 import pos_system as pos  # importing this also loads .env
+import analytics
 
 app = Flask(__name__)
 
@@ -26,6 +28,49 @@ def error_response(message, status):
 @app.route('/')
 def home():
     return render_template('index.html')
+
+
+DASHBOARD_DEFAULT_DAYS = 90
+
+
+def parse_date_param(name):
+    """Returns (date string or None, error message or None) for a YYYY-MM-DD query param."""
+    value = request.args.get(name, "").strip()
+    if not value:
+        return None, None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d"), None
+    except ValueError:
+        return None, f"{name} must be a date in YYYY-MM-DD format."
+
+
+# Sales dashboard: analytics + server-side Matplotlib charts for a date range.
+# Default range is the last 90 days, ending today.
+@app.route('/orders')
+def orders_page():
+    start, err1 = parse_date_param("start")
+    end, err2 = parse_date_param("end")
+    error = err1 or err2
+    today = datetime.now().date()
+    end = end or today.isoformat()
+    start = start or (today - timedelta(days=DASHBOARD_DEFAULT_DAYS - 1)).isoformat()
+    if not error and start > end:  # ISO dates compare correctly as strings
+        error = "start must be on or before end."
+    if error:
+        return render_template('orders.html', error=error, start=start, end=end), 400
+
+    conn = pos.get_db_connection()
+    try:
+        report = analytics.build_report(conn, start, end)
+    finally:
+        conn.close()
+    rules = {  # shown under the anomalies table so flags are explainable
+        "z": analytics.Z_THRESHOLD, "lines": analytics.MAX_NORMAL_LINES,
+        "burst": analytics.BURST_ORDERS, "window": analytics.BURST_WINDOW,
+        "low_day": int(analytics.LOW_DAY_FRACTION * 100),
+        "open": analytics.OPEN_HOUR, "close": analytics.CLOSE_HOUR,
+    }
+    return render_template('orders.html', report=report, start=start, end=end, rules=rules)
 
 
 # 3. API Endpoint to send menu to JavaScript

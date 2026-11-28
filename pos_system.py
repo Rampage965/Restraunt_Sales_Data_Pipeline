@@ -82,9 +82,13 @@ def setup_database():
             name TEXT UNIQUE,
             price REAL,
             description TEXT,
-            in_stock INTEGER
+            in_stock INTEGER,
+            cost REAL
         )
     ''')
+    # Databases created before Phase 3 lack the cost column (food cost per item, for margins).
+    if "cost" not in {row[1] for row in cursor.execute("PRAGMA table_info(menu)")}:
+        cursor.execute("ALTER TABLE menu ADD COLUMN cost REAL")
 
     # One row per checkout. Money is integer cents so sums never drift.
     # card_token = HMAC-SHA256 of the card number (irreversible without the secret key),
@@ -119,6 +123,7 @@ def setup_database():
 
     _migrate_transactions_table(cursor)
     _migrate_legacy_transactions(cursor)
+    _fix_category_typo(cursor)
 
     conn.commit()
     conn.close()
@@ -155,6 +160,15 @@ def _migrate_legacy_transactions(cursor):
         ''', (cursor.lastrowid, menu_id, name, category or "General", cents))
 
 
+def _fix_category_typo(cursor):
+    """Renames the misspelled "Briyani" category in stored rows. Safe to run every startup:
+    once fixed, the WHERE clauses match nothing. order_items keeps its own copy of the
+    category (sales history), so it's fixed there too or reports would show two categories."""
+    old, new = "Signature Specials (Briyani)", "Signature Specials (Biryani)"
+    cursor.execute("UPDATE menu SET category = ? WHERE category = ?", (new, old))
+    cursor.execute("UPDATE order_items SET category = ? WHERE category = ?", (new, old))
+
+
 def _migrate_transactions_table(cursor):
     """Upgrades a database created by the old version of this file.
 
@@ -185,18 +199,21 @@ def load_menu_from_json(json_file="menu.json"):
 
             for item in menu_items:
                 cursor.execute('''
-                    INSERT INTO menu (category, name, price, description, in_stock)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO menu (category, name, price, description, in_stock, cost)
+                    VALUES (?, ?, ?, ?, ?, ?)
                     ON CONFLICT(name) DO UPDATE SET
+                        category=excluded.category,
                         price=excluded.price,
                         description=excluded.description,
-                        in_stock=excluded.in_stock
+                        in_stock=excluded.in_stock,
+                        cost=excluded.cost
                 ''', (
                     item.get("category", "General"),
                     item.get("name"),
                     item.get("price"),
                     item.get("description", ""),
-                    1 if item.get("in_stock", True) else 0
+                    1 if item.get("in_stock", True) else 0,
+                    item.get("cost"),  # None if missing: margin is then unknown, not 100%
                 ))
 
             conn.commit()

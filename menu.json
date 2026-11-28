@@ -3,6 +3,7 @@
     "category": "Soups",
     "name": "Tomato Soup",
     "price": 8.99,
+    "cost": 1.53,
     "description": "Ripe tomatoes with a blend of aromatic spices.",
     "in_stock": true
   },
@@ -10,6 +11,7 @@
     "category": "Soups",
     "name": "Milagu Rasam",
     "price": 8.99,
+    "cost": 1.62,
     "description": "Comforting South Indian soup known for its spicy, tangy flavors.",
     "in_stock": true
   },
@@ -17,6 +19,7 @@
     "category": "Soups",
     "name": "Aatu Kaal, Margandam Soup",
     "price": 10.99,
+    "cost": 1.65,
     "description": "Traditional soup in South Asia, made with goat leg.",
     "in_stock": true
   },
@@ -24,6 +27,7 @@
     "category": "Soups",
     "name": "Mushroom Soup",
     "price": 8.99,
+    "cost": 1.98,
     "description": "Creamy soup with tender bites of mushroom.",
     "in_stock": true
   },
@@ -31,6 +35,7 @@
     "category": "Soups",
     "name": "Kozhi Rasam",
     "price": 9.99,
+    "cost": 1.6,
     "description": "South Indian chicken soup.",
     "in_stock": true
   },
@@ -38,6 +43,7 @@
     "category": "Soups",
     "name": "Hot & Sour Veg Soup",
     "price": 8.99,
+    "cost": 1.71,
     "description": "Tangy and spicy vegetable soup.",
     "in_stock": true
   },
@@ -45,6 +51,7 @@
     "category": "Soups",
     "name": "Hot & Sour Chicken Soup",
     "price": 9.99,
+    "cost": 2.1,
     "description": "Tangy and spicy chicken soup.",
     "in_stock": true
   },
@@ -52,6 +59,7 @@
     "category": "Veg Appetizers",
     "name": "Idli (3 pieces)",
     "price": 9.99,
+    "cost": 2.1,
     "description": "Rice and lentils cooked in a special pot.",
     "in_stock": true
   },
@@ -59,6 +67,7 @@
     "category": "Veg Appetizers",
     "name": "Medhu Vadai",
     "price": 10.99,
+    "cost": 2.75,
     "description": "Crispy fried lentil donuts.",
     "in_stock": true
   },
@@ -66,6 +75,7 @@
     "category": "Veg Appetizers",
     "name": "Idli/Vadai Combo",
     "price": 10.99,
+    "cost": 2.09,
     "description": "Combo of steamed idli and medhu vadai.",
     "in_stock": true
   },
@@ -73,6 +83,7 @@
     "category": "Veg Appetizers",
     "name": "Melagai Podi Idly",
     "price": 11.99,
+    "cost": 3.24,
     "description": "Sliced idlies tossed with traditional gunpowder.",
     "in_stock": true
   },
@@ -80,6 +91,7 @@
     "category": "Veg Appetizers",
     "name": "Mirapakaya Pakora",
     "price": 11.99,
+    "cost": 3.12,
     "description": "Large green chili peppers stuffed and deep-fried.",
     "in_stock": false
   },
@@ -87,6 +99,7 @@
     "category": "Veg Appetizers",
     "name": "Vazhakkai Bhajji (4 pieces)",
     "price": 11.99,
+    "cost": 2.76,
     "description": "Thinly sliced plantains coated in gram flour.",
     "in_stock": true
   },
@@ -94,6 +107,7 @@
     "category": "Veg Appetizers",
     "name": "Onion Pakora",
     "price": 10.99,
+    "cost": 2.86,
     "description": "Sliced onions in spiced batter deep-fried.",
     "in_stock": true
   },
@@ -101,6 +115,7 @@
     "category": "Veg Appetizers",
     "name": "Veg Samosa (3 pieces)",
     "price": 9.99,
+    "cost": 2.7,
     "description": "Flaky shell filled with spiced vegetables.",
     "in_stock": true
   },
@@ -108,6 +123,7 @@
     "category": "Veg Appetizers",
     "name": "Onion Samosa (5 pieces)",
     "price": 10.99,
+    "cost": 2.42,
     "description": "Flaky shell filled with spiced onions.",
     "in_stock": true
   },
@@ -115,6 +131,7 @@
     "category": "Veg Appetizers",
     "name": "Baby Corn Pepper Fry",
     "price": 13.99,
+    "cost": 2.8,
     "description": "Baby corn cooked with pepper-based seasoning.",
     "in_stock": true
   },
@@ -122,6 +139,7 @@
     "category": "Veg Appetizers",
     "name": "Baby Corn Veppudu",
     "price": 13.99,
+    "cost": 2.66,
     "description": "Spicy South Indian stir-fry baby corn.",
     "in_stock": true
   },
@@ -129,6 +147,7 @@
     "category": "Veg Appetizers",
     "name": "Gobi 65",
     "price": 13.99,
+    "cost": 3.08,
     "description": "Cauliflower florets in spiced batter.",
     "in_stock": true
   },
@@ -136,6 +155,7 @@
     "category": "Veg Appetizers",
     "name": "Paneer 65",
     "price": 15.99,
+    "cost": 3.52,
     "description": "Paneer coated in spiced batter and fried.",
     "in_stock": true
   },
@@ -143,6 +163,7 @@
     "category": "Veg Appetizers",
     "name": "Sambar Idly",
     "price": 10.99,
+    "cost": 3.19,
     "description": "Idly soaked in hot sambar.",
     "in_stock": true
   },
@@ -150,6 +171,7 @@
     "category": "Veg Appetizers",
     "name": "Sambar Vada",
     "price": 10.99,
+    "cost": 2.53,
     "description": "Vada soaked in hot sambar.",
     "in_stock": true
   },
@@ -157,6 +179,7 @@
     "category": "Veg Appetizers",
     "name": "Jalapeno Gobi",
     "price": 12.99,
+    "cost": 3.25,
     "description": "Cauliflower tossed with jalapeno spices.",
     "in_stock": true
   },
@@ -164,6 +187,7 @@
     "category": "Veg Appetizers",
     "name": "Curry Leaf Gobi",
     "price": 12.99,
+    "cost": 3.38,
     "description": "Cauliflower tossed with fresh curry leaves.",
     "in_stock": true
   },
@@ -171,6 +195,7 @@
     "category": "Veg Appetizers",
     "name": "Paneer 555",
     "price": 15.99,
+    "cost": 3.52,
     "description": "Paneer strips tossed with herbs and garlic.",
     "in_stock": true
   },
@@ -178,6 +203,7 @@
     "category": "Non Veg Appetizers",
     "name": "Chicken 65",
     "price": 13.99,
+    "cost": 4.62,
     "description": "Deep-fried marinated chicken pieces.",
     "in_stock": true
   },
@@ -185,6 +211,7 @@
     "category": "Non Veg Appetizers",
     "name": "Chicken Lollipop",
     "price": 15.99,
+    "cost": 5.92,
     "description": "Frenched chicken winglet crispy and juicy.",
     "in_stock": true
   },
@@ -192,6 +219,7 @@
     "category": "Non Veg Appetizers",
     "name": "Kodi Veppudu",
     "price": 14.99,
+    "cost": 5.4,
     "description": "Boneless chicken marinated in spicy masala.",
     "in_stock": true
   },
@@ -199,6 +227,7 @@
     "category": "Non Veg Appetizers",
     "name": "Chicken Sukka",
     "price": 14.99,
+    "cost": 4.5,
     "description": "Semi-dry chicken cooked in aromatic masala.",
     "in_stock": true
   },
@@ -206,6 +235,7 @@
     "category": "Non Veg Appetizers",
     "name": "Curry Leaves Chicken",
     "price": 14.99,
+    "cost": 4.8,
     "description": "Chicken cooked with curry leaf masala.",
     "in_stock": true
   },
@@ -213,6 +243,7 @@
     "category": "Non Veg Appetizers",
     "name": "Chilli Chicken Dry",
     "price": 15.99,
+    "cost": 6.08,
     "description": "Fried chicken in spicy hot chili sauce.",
     "in_stock": true
   },
@@ -220,6 +251,7 @@
     "category": "Non Veg Appetizers",
     "name": "Mutton (Lamb) Pepper Fry",
     "price": 18.99,
+    "cost": 7.22,
     "description": "Boneless lamb roasted with dark spices.",
     "in_stock": true
   },
@@ -227,6 +259,7 @@
     "category": "Non Veg Appetizers",
     "name": "Mutton Sukka",
     "price": 21.99,
+    "cost": 8.36,
     "description": "Goat meat cooked with dry spices.",
     "in_stock": true
   },
@@ -234,6 +267,7 @@
     "category": "Non Veg Appetizers",
     "name": "Apollo Fish",
     "price": 17.99,
+    "cost": 5.94,
     "description": "Boneless fried fish with curry leaves.",
     "in_stock": true
   },
@@ -241,6 +275,7 @@
     "category": "Tandoor Specials",
     "name": "Paneer Tikka Kebab",
     "price": 17.99,
+    "cost": 6.66,
     "description": "Paneer marinated in yogurt and grilled.",
     "in_stock": true
   },
@@ -248,6 +283,7 @@
     "category": "Tandoor Specials",
     "name": "Chicken Tikka Kebab",
     "price": 17.99,
+    "cost": 6.12,
     "description": "Marinated chicken cubes skewer-grilled.",
     "in_stock": true
   },
@@ -255,6 +291,7 @@
     "category": "Tandoor Specials",
     "name": "Tandoor Chicken",
     "price": 18.99,
+    "cost": 6.46,
     "description": "Chicken roasted in clay oven.",
     "in_stock": true
   },
@@ -262,6 +299,7 @@
     "category": "Tandoor Specials",
     "name": "Malai Kebab",
     "price": 17.99,
+    "cost": 6.3,
     "description": "Boneless chicken marinated in cream and cashew.",
     "in_stock": true
   },
@@ -269,6 +307,7 @@
     "category": "Veg Curries",
     "name": "Ennai Katharikai Kozhambu",
     "price": 14.99,
+    "cost": 3.75,
     "description": "Eggplant in tamarind curry sauce.",
     "in_stock": true
   },
@@ -276,6 +315,7 @@
     "category": "Veg Curries",
     "name": "Channa Masala",
     "price": 14.99,
+    "cost": 4.65,
     "description": "Chickpeas cooked in spiced onion gravy.",
     "in_stock": true
   },
@@ -283,6 +323,7 @@
     "category": "Veg Curries",
     "name": "Dal Tadka",
     "price": 12.99,
+    "cost": 2.86,
     "description": "Lentils seasoned with ginger, garlic, and herbs.",
     "in_stock": true
   },
@@ -290,6 +331,7 @@
     "category": "Veg Curries",
     "name": "Kadai Paneer",
     "price": 15.99,
+    "cost": 4.16,
     "description": "Paneer cooked with bell peppers and kadai masala.",
     "in_stock": true
   },
@@ -297,6 +339,7 @@
     "category": "Veg Curries",
     "name": "Palak Paneer",
     "price": 15.99,
+    "cost": 3.52,
     "description": "Paneer cubes in creamed spinach.",
     "in_stock": true
   },
@@ -304,6 +347,7 @@
     "category": "Veg Curries",
     "name": "Paneer Butter Masala",
     "price": 15.99,
+    "cost": 4.64,
     "description": "Paneer in smooth onion cashew gravy.",
     "in_stock": true
   },
@@ -311,6 +355,7 @@
     "category": "Non Veg Curries",
     "name": "Butter Chicken",
     "price": 16.99,
+    "cost": 5.78,
     "description": "Tender chicken cooked in butter tomato sauce.",
     "in_stock": true
   },
@@ -318,6 +363,7 @@
     "category": "Non Veg Curries",
     "name": "Chicken Chettinadu",
     "price": 16.99,
+    "cost": 6.97,
     "description": "Spicy South Indian chicken curry.",
     "in_stock": true
   },
@@ -325,6 +371,7 @@
     "category": "Non Veg Curries",
     "name": "Chicken Tikka Masala",
     "price": 16.99,
+    "cost": 5.61,
     "description": "Grilled chicken in creamy tomato sauce.",
     "in_stock": true
   },
@@ -332,6 +379,7 @@
     "category": "Non Veg Curries",
     "name": "Goat Nanjilnadu",
     "price": 18.99,
+    "cost": 7.79,
     "description": "Signature southern Tamilnadu goat curry.",
     "in_stock": true
   },
@@ -339,6 +387,7 @@
     "category": "Non Veg Curries",
     "name": "Lamb Rogan Josh",
     "price": 17.99,
+    "cost": 7.38,
     "description": "Tender lamb in aromatic spice blend.",
     "in_stock": true
   },
@@ -346,6 +395,7 @@
     "category": "Tandoor Breads",
     "name": "Plain Naan",
     "price": 3.99,
+    "cost": 0.44,
     "description": "Flatbread cooked in tandoor oven.",
     "in_stock": true
   },
@@ -353,6 +403,7 @@
     "category": "Tandoor Breads",
     "name": "Butter Naan",
     "price": 4.99,
+    "cost": 0.8,
     "description": "Naan coated with butter.",
     "in_stock": true
   },
@@ -360,6 +411,7 @@
     "category": "Tandoor Breads",
     "name": "Garlic Naan",
     "price": 4.99,
+    "cost": 0.35,
     "description": "Naan topped with minced garlic.",
     "in_stock": true
   },
@@ -367,6 +419,7 @@
     "category": "Tandoor Breads",
     "name": "Chilli Garlic Naan",
     "price": 5.99,
+    "cost": 1.02,
     "description": "Naan topped with green chillies and garlic.",
     "in_stock": true
   },
@@ -374,27 +427,31 @@
     "category": "Tandoor Breads",
     "name": "Chapathi",
     "price": 2.99,
+    "cost": 0.51,
     "description": "Whole wheat flatbread.",
     "in_stock": true
   },
   {
-    "category": "Signature Specials (Briyani)",
+    "category": "Signature Specials (Biryani)",
     "name": "Vegetable Dum Biryani",
     "price": 13.99,
+    "cost": 4.48,
     "description": "Basmati rice biryani with veggies.",
     "in_stock": true
   },
   {
-    "category": "Signature Specials (Briyani)",
+    "category": "Signature Specials (Biryani)",
     "name": "Hyderabadi Chicken Dum Biryani",
     "price": 17.99,
+    "cost": 6.3,
     "description": "Layered chicken dum biryani.",
     "in_stock": true
   },
   {
-    "category": "Signature Specials (Briyani)",
+    "category": "Signature Specials (Biryani)",
     "name": "Rajni Special Chicken Biryani",
     "price": 18.99,
+    "cost": 7.22,
     "description": "Chef's special biryani recipe.",
     "in_stock": true
   },
@@ -402,6 +459,7 @@
     "category": "Dosa Specials",
     "name": "Plain Dosa",
     "price": 11.99,
+    "cost": 2.76,
     "description": "Crispy South Indian crepe.",
     "in_stock": true
   },
@@ -409,6 +467,7 @@
     "category": "Dosa Specials",
     "name": "Masala Dosa",
     "price": 13.99,
+    "cost": 2.8,
     "description": "Crepe stuffed with potato masala.",
     "in_stock": true
   },
@@ -416,6 +475,7 @@
     "category": "Dosa Specials",
     "name": "Ghee Dosa",
     "price": 12.99,
+    "cost": 2.34,
     "description": "Crepe made with clarified butter.",
     "in_stock": true
   },
@@ -423,6 +483,7 @@
     "category": "Dosa Specials",
     "name": "Chicken Dosa",
     "price": 15.99,
+    "cost": 2.72,
     "description": "Crepe stuffed with chicken masala.",
     "in_stock": true
   },
@@ -430,6 +491,7 @@
     "category": "Beverages",
     "name": "Madras Filter Coffee",
     "price": 3.49,
+    "cost": 0.77,
     "description": "Frothed milk with coffee decoction.",
     "in_stock": true
   },
@@ -437,6 +499,7 @@
     "category": "Beverages",
     "name": "Mango Lassi",
     "price": 3.99,
+    "cost": 0.76,
     "description": "Yogurt drink with mango pulp.",
     "in_stock": true
   },
@@ -444,6 +507,7 @@
     "category": "Beverages",
     "name": "Neer Moru (ButterMilk)",
     "price": 2.99,
+    "cost": 0.48,
     "description": "Spiced buttermilk drink.",
     "in_stock": true
   },
@@ -451,6 +515,7 @@
     "category": "Beverages",
     "name": "Rose Milk",
     "price": 3.99,
+    "cost": 0.64,
     "description": "Refreshing rose syrup drink.",
     "in_stock": true
   },
@@ -458,6 +523,7 @@
     "category": "Desserts",
     "name": "Gulab Jamun",
     "price": 7.99,
+    "cost": 2.24,
     "description": "Fried milk dough balls in syrup.",
     "in_stock": true
   },
@@ -465,6 +531,7 @@
     "category": "Desserts",
     "name": "Rasmalai",
     "price": 7.99,
+    "cost": 2.4,
     "description": "Cheese patties in sweetened cream.",
     "in_stock": true
   }
