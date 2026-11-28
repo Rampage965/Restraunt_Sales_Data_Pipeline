@@ -27,7 +27,7 @@ Flask (server.py), SQLite, pos_system.py (DB logic + terminal POS), menu.json lo
 - [ ] 5 Sales import: upload page for his POS CSV export, saved as source='import', skips already-imported orders, reports unmatched item names, never stores customer or card info. BLOCKED until I have a sample export file.
 - [ ] 5b Food-cost editor page + mobile-friendly layout for all pages.
 - [x] 6 Tests + CI: pytest (checkout validation, full card never stored, analytics math on known data, login required on protected pages, import dedupe + no card/customer data stored) with temp DB. GitHub Actions on every push.
-- [ ] 7 Deploy prep + README: pinned requirements.txt, env-var config, PythonAnywhere instructions. README: description, screenshot placeholders, architecture, setup, short list of routes/endpoints, tests, demo link placeholder (public demo copy with seed data).
+- [x] 7 Deploy prep + README: pinned requirements.txt, env-var config, PythonAnywhere instructions. README: description, screenshot placeholders, architecture, setup, short list of routes/endpoints, tests, demo link placeholder (public demo copy with seed data).
 
 ## Running
 Use the project .venv (source .venv/bin/activate), not conda.

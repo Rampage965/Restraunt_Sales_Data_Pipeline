@@ -50,7 +50,8 @@ MAX_ITEM_NAME_LENGTH = 100
 # 1. Check the secret, set up DB and load menu JSON into SQLite on startup
 pos.get_card_secret()  # crash now with a clear message instead of on the first order
 pos.setup_database()
-pos.load_menu_from_json("menu.json")
+# Absolute path: PythonAnywhere's WSGI process does not start in the project folder.
+pos.load_menu_from_json(os.path.join(pos.BASE_DIR, "menu.json"))
 
 
 def error_response(message, status):
