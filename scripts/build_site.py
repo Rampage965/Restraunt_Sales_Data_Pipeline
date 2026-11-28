@@ -214,11 +214,11 @@ def restaurant_schema(cfg, img, menu=None):
     return json_ld(data)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Build the public website into site/public/.")
     parser.add_argument("--draft", action="store_true",
                         help="build even with placeholders; pages are marked noindex")
-    draft = parser.parse_args().draft
+    draft = parser.parse_args(argv).draft  # argv=None reads the command line
 
     cfg = json.loads((SITE / "config.json").read_text())
     menu = load_menu()
@@ -307,7 +307,8 @@ def main():
     (OUT / "robots.txt").write_text(f"User-agent: *\n{robots}\nSitemap: {base}/sitemap.xml\n")
 
     kind = "DRAFT (noindex)" if draft else "launch"
-    print(f"Built {kind}: {len(PAGES)} pages, {len(by_name)} menu items -> {OUT.relative_to(ROOT)}/")
+    shown = OUT.relative_to(ROOT) if OUT.is_relative_to(ROOT) else OUT  # tests build elsewhere
+    print(f"Built {kind}: {len(PAGES)} pages, {len(by_name)} menu items -> {shown}/")
     if blockers:
         print(f"\nLaunch blockers still open ({len(blockers)}):")
         for key in blockers:

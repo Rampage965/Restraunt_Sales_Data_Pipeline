@@ -26,7 +26,7 @@ Flask (server.py), SQLite, pos_system.py (DB logic + terminal POS), menu.json lo
 - [x] W Public restaurant website for Rajni Indian Cuisine, 3230 Caliber St, Suite C101, Suwanee, GA. Static HTML/CSS in /site, no frameworks, mobile-first. Pages: home (hero photo, Order Online button linking to the existing ordering site, call + directions buttons), menu (generated from menu.json by a small build script), about, hours & location with embedded map, catering/contact. Placeholders for photos, hours, phone, ordering URL and story until I provide them. Deploy target: GitHub Pages or Netlify with a custom domain. Real orders and payments stay on the existing ordering site.
 - [ ] 5 Sales import: upload page for his POS CSV export, saved as source='import', skips already-imported orders, reports unmatched item names, never stores customer or card info. BLOCKED until I have a sample export file.
 - [ ] 5b Food-cost editor page + mobile-friendly layout for all pages.
-- [ ] 6 Tests + CI: pytest (checkout validation, full card never stored, analytics math on known data, login required on protected pages, import dedupe + no card/customer data stored) with temp DB. GitHub Actions on every push.
+- [x] 6 Tests + CI: pytest (checkout validation, full card never stored, analytics math on known data, login required on protected pages, import dedupe + no card/customer data stored) with temp DB. GitHub Actions on every push.
 - [ ] 7 Deploy prep + README: pinned requirements.txt, env-var config, PythonAnywhere instructions. README: description, screenshot placeholders, architecture, setup, short list of routes/endpoints, tests, demo link placeholder (public demo copy with seed data).
 
 ## Running
