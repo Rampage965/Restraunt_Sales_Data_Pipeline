@@ -23,10 +23,14 @@
 {{ schema | safe }}
 </script>
 </head>
-<body class="page-{{ page or 'notfound' }}">
+<body class="page-{{ page or 'notfound' }}{% if draft %} is-draft{% endif %}">
 <a class="skip-link" href="#main">Skip to content</a>
 
 <header class="site-header">
+  {% if draft %}
+  <!-- Only in --draft builds: inside the sticky header so it stays on screen. -->
+  <p class="draft-banner" role="note">PREVIEW — not real info</p>
+  {% endif %}
   <div class="wrap header-inner">
     <a class="brand" href="./" aria-label="{{ cfg.name }} home">
       <img src="assets/{{ cfg.logo }}" alt="" width="40" height="40">
