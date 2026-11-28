@@ -100,6 +100,9 @@
         .remove-btn:hover { background: #fff5f5; }
         .cart-total { text-align: right; font-size: 1.15rem; font-weight: bold; margin-bottom: 20px; }
         .empty-cart { color: #718096; margin-bottom: 20px; }
+        .header form { display: inline; }
+        .header button.logout { background: none; border: 0; color: #3182ce; padding: 0;
+                                font-size: 1rem; text-decoration: underline; cursor: pointer; width: auto; }
         button:disabled { background: #a0aec0; cursor: not-allowed; }
     </style>
 </head>
@@ -108,7 +111,8 @@
     <div class="header">
         <h1>🍛 Rajni Indian Cuisine</h1>
         <p>Point of Sale Web Terminal</p>
-        <p><a href="/orders">Sales dashboard →</a></p>
+        <p><a href="/orders">Sales dashboard →</a> ·
+            <form method="post" action="/logout" style="display:inline"><button type="submit" class="logout">Log out</button></form></p>
     </div>
     
     <div class="card">

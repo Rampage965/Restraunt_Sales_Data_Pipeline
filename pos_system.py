@@ -9,11 +9,22 @@ from getpass import getpass
 
 from dotenv import load_dotenv
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 # Read .env into os.environ (if the file exists). Real environment variables win over .env,
 # so on a server you can set CARD_TOKEN_SECRET directly and skip the file.
-load_dotenv()
+# The path is explicit because a WSGI server's working directory isn't the project folder.
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-DB_NAME = "pos_database.db"
+# SQLite file. Set DATABASE in .env so the real sales DB stays separate from the demo DB.
+# A relative path is relative to the project folder, not the current directory.
+DB_NAME = os.path.join(BASE_DIR, os.environ.get("DATABASE", "").strip() or "pos_database.db")
+
+
+def demo_mode():
+    """True only when DEMO_MODE=1. Off by default, so a real deployment can't
+    accidentally expose the demo ordering page or accept seed data."""
+    return os.environ.get("DEMO_MODE", "").strip() == "1"
 
 # Simulated processor: these test cards are always declined, like Stripe's test numbers.
 # Every other card that passes validation is approved.

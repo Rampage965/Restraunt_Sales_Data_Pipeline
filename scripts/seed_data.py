@@ -156,10 +156,13 @@ def main():
                         help="average orders on a normal Thursday; other days scale (default 60)")
     parser.add_argument("--seed", type=int, default=42, help="random seed (default 42)")
     parser.add_argument("--end-date", help="last seeded day, YYYY-MM-DD (default yesterday)")
-    parser.add_argument("--db", default=os.path.join(ROOT, pos.DB_NAME), help="SQLite file")
+    parser.add_argument("--db", default=pos.DB_NAME, help="SQLite file (default: DATABASE from .env)")
     parser.add_argument("--reset", action="store_true", help="delete existing seed rows first")
     args = parser.parse_args()
 
+    # Fake orders must never end up in the real sales database.
+    if not pos.demo_mode():
+        sys.exit("Refusing to seed: DEMO_MODE is not 1. Seed data is for the demo database only.")
     if args.days < 7:
         sys.exit("--days must be at least 7 (the anomalies need room).")
     if args.orders_per_day < 1:

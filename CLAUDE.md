@@ -16,12 +16,13 @@ Flask (server.py), SQLite, pos_system.py (DB logic + terminal POS), menu.json lo
 - Be concise: no preamble, no recaps, don't print whole files, read only what you need.
 - Ask only when a decision is genuinely mine; otherwise pick the simplest option and note it.
 - Commit at the end of each phase after I approve.
+- Never delete or modify rows in any database unless I explicitly ask. Tests must use a temp DB.
 
 ## Phases
 - [x] 1 Security: simulated payments, HMAC-SHA256 card tokens (CARD_TOKEN_SECRET in .env), store token + last 4 only, Luhn, parameterized SQL, input validation, JSON errors with proper status codes.
 - [x] 2 Orders + seed data: orders/order_items tables (cents, source column), cart + /api/checkout, /api/order kept, legacy migration, close-out stops deleting. scripts/seed_data.py: ~90 days, lunch/dinner rushes, weekend spikes, item popularity weights, deliberate anomalies, configurable volume, prints row counts.
 - [x] 3 Analytics (pandas): add "cost" per item in menu.json. analytics.py: daily/weekly revenue, revenue + gross margin by item/category, peak hours, AOV, anomaly detection (high-side z-score on log order totals + rule flags). Pure testable functions. Server-side Matplotlib charts on orders.html (no JS chart libs).
-- [ ] 4 Real-use prep: owner login (werkzeug password hashing, Flask session, SECRET_KEY + OWNER_PASSWORD_HASH in .env, protect every page except login). DEMO_MODE env var (when off: ordering page and checkout disabled, no seed data). DATABASE path from env var so his real DB is separate from the demo DB.
+- [x] 4 Real-use prep: owner login (werkzeug password hashing, Flask session, SECRET_KEY + OWNER_PASSWORD_HASH in .env, protect every page except login). DEMO_MODE env var (when off: ordering page and checkout disabled, no seed data). DATABASE path from env var so his real DB is separate from the demo DB.
 - [ ] W Public restaurant website for Rajni Indian Cuisine, 3230 Caliber St, Suite C101, Suwanee, GA. Static HTML/CSS in /site, no frameworks, mobile-first. Pages: home (hero photo, Order Online button linking to the existing ordering site, call + directions buttons), menu (generated from menu.json by a small build script), about, hours & location with embedded map, catering/contact. Placeholders for photos, hours, phone, ordering URL and story until I provide them. Deploy target: GitHub Pages or Netlify with a custom domain. Real orders and payments stay on the existing ordering site.
 - [ ] 5 Sales import: upload page for his POS CSV export, saved as source='import', skips already-imported orders, reports unmatched item names, never stores customer or card info. BLOCKED until I have a sample export file.
 - [ ] 5b Food-cost editor page + mobile-friendly layout for all pages.
@@ -29,4 +30,5 @@ Flask (server.py), SQLite, pos_system.py (DB logic + terminal POS), menu.json lo
 - [ ] 7 Deploy prep + README: pinned requirements.txt, env-var config, PythonAnywhere instructions. README: description, screenshot placeholders, architecture, setup, short list of routes/endpoints, tests, demo link placeholder (public demo copy with seed data).
 
 ## Running
-cp .env.example .env, set CARD_TOKEN_SECRET (python -c "import secrets; print(secrets.token_hex(32))"), python server.py → http://127.0.0.1:5000. Test cards: 4242 4242 4242 4242 approves, 4000 0000 0000 0002 declines.
+Use the project .venv (source .venv/bin/activate), not conda.
+cp .env.example .env, set CARD_TOKEN_SECRET (python -c "import secrets; print(secrets.token_hex(32))"), run python scripts/set_password.py, then python server.py → http://127.0.0.1:5055 (PORT in .env). Test cards: 4242 4242 4242 4242 approves, 4000 0000 0000 0002 declines.

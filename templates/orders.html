@@ -41,6 +41,10 @@
         .rule { font-family: ui-monospace, Menlo, monospace; font-size: .8rem;
                 background: #edf2f7; padding: 2px 6px; border-radius: 4px; }
         .note { font-size: .8rem; color: #666; margin-top: 10px; line-height: 1.5; }
+        .nav { display: flex; gap: 16px; align-items: baseline; }
+        .nav form { display: inline; }
+        .nav button.logout { background: none; color: #3182ce; padding: 0; font-size: 1rem;
+                             text-decoration: underline; }
         details summary { cursor: pointer; color: #3182ce; font-size: .9rem; margin-top: 10px; }
     </style>
 </head>
@@ -48,7 +52,10 @@
 <div class="wrap">
     <header>
         <h1>📊 Sales dashboard</h1>
-        <a href="/">← Back to POS</a>
+        <nav class="nav">
+            {% if demo_mode %}<a href="/">← Back to POS</a>{% endif %}
+            <form method="post" action="/logout" style="display:inline"><button type="submit" class="logout">Log out</button></form>
+        </nav>
     </header>
 
     <div class="card">

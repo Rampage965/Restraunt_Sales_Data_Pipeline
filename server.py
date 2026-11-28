@@ -1,11 +1,45 @@
 import os
+import sys
+import time
 from datetime import datetime, timedelta
 
-from flask import Flask, jsonify, request, render_template
+from flask import Flask, jsonify, request, render_template, redirect, session, url_for
+from werkzeug.security import check_password_hash
 import pos_system as pos  # importing this also loads .env
 import analytics
 
 app = Flask(__name__)
+
+
+# --- Owner login config ---
+def require_env(name, hint):
+    """Stop at startup with a clear message instead of failing on the first request."""
+    value = os.environ.get(name, "").strip()
+    if not value:
+        sys.exit(f"{name} is not set in .env. {hint}")
+    return value
+
+
+# SECRET_KEY signs the session cookie; anyone who has it can forge a login.
+app.config["SECRET_KEY"] = require_env("SECRET_KEY", "Run: python scripts/set_password.py")
+OWNER_PASSWORD_HASH = require_env("OWNER_PASSWORD_HASH", "Run: python scripts/set_password.py")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,    # page JavaScript can't read the cookie
+    SESSION_COOKIE_SAMESITE="Lax",   # other sites can't make logged-in POSTs (basic CSRF guard)
+    # Cookie only sent over HTTPS. Set SECURE_COOKIES=1 on the server; leave it off for
+    # http://127.0.0.1 or the login cookie would never be sent back.
+    SESSION_COOKIE_SECURE=os.environ.get("SECURE_COOKIES") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+)
+
+# Pages anyone can open without logging in.
+PUBLIC_ENDPOINTS = {"login", "static"}
+
+# Brute-force guard: after MAX_LOGIN_FAILURES wrong passwords from one IP, that IP is
+# locked out for LOCKOUT_SECONDS. In memory only, so a restart clears it (fine for one owner).
+MAX_LOGIN_FAILURES = 5
+LOCKOUT_SECONDS = 15 * 60
+login_failures = {}  # ip -> list of failure timestamps
 
 # Reject request bodies over 16 KB. An order is a few hundred bytes; this stops someone
 # from tying up the server by posting huge payloads.
@@ -24,10 +58,82 @@ def error_response(message, status):
     return jsonify({"success": False, "error": message}), status
 
 
-# 2. Serve index.html from templates/ folder
+@app.before_request
+def require_login():
+    """Every route except the login page needs the owner to be logged in."""
+    if request.endpoint in PUBLIC_ENDPOINTS or session.get("owner"):
+        return None
+    if request.path.startswith("/api/"):
+        return error_response("Login required.", 401)
+    return redirect(url_for("login", next=request.full_path.rstrip("?")))
+
+
+@app.context_processor
+def template_globals():
+    # Lets templates hide demo-only links when DEMO_MODE is off.
+    return {"demo_mode": pos.demo_mode()}
+
+
+def safe_next(target):
+    """Only redirect to paths on this site. "//evil.com" or "https://..." would send
+    the owner to another site right after logging in (open redirect)."""
+    if target and target.startswith("/") and not target.startswith("//") and "\\" not in target:
+        return target
+    return url_for("orders_page")
+
+
+def recent_failures(ip):
+    cutoff = time.time() - LOCKOUT_SECONDS
+    failures = [t for t in login_failures.get(ip, []) if t > cutoff]
+    login_failures[ip] = failures
+    return failures
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    next_url = request.values.get("next", "")
+    if request.method == 'GET':
+        if session.get("owner"):
+            return redirect(safe_next(next_url))
+        return render_template('login.html', next=next_url)
+
+    ip = request.remote_addr or "unknown"
+    if len(recent_failures(ip)) >= MAX_LOGIN_FAILURES:
+        return render_template('login.html', next=next_url,
+                               error="Too many wrong passwords. Try again in 15 minutes."), 429
+    password = request.form.get("password", "")
+    if not check_password_hash(OWNER_PASSWORD_HASH, password):
+        login_failures[ip].append(time.time())
+        return render_template('login.html', next=next_url, error="Wrong password."), 401
+
+    login_failures.pop(ip, None)
+    session.clear()  # drop any pre-login session data (session fixation)
+    session["owner"] = True
+    session.permanent = True  # expires after PERMANENT_SESSION_LIFETIME
+    return redirect(safe_next(next_url))
+
+
+# POST only, so a link or <img> on another page can't log the owner out.
+@app.route('/logout', methods=['POST'])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+def demo_only():
+    """Response for demo-only routes when DEMO_MODE is off (real payments stay on the
+    restaurant's card terminal), or None when the route may run."""
+    if pos.demo_mode():
+        return None
+    if request.path.startswith("/api/"):
+        return error_response("Online ordering is disabled (DEMO_MODE is off).", 403)
+    return redirect(url_for("orders_page"))
+
+
+# 2. Serve index.html (demo ordering page) from templates/ folder
 @app.route('/')
 def home():
-    return render_template('index.html')
+    return demo_only() or render_template('index.html')
 
 
 DASHBOARD_DEFAULT_DAYS = 90
@@ -137,6 +243,9 @@ def run_checkout(requested_items, card_number, source):
 # Internally it's just a one-line order with quantity 1.
 @app.route('/api/order', methods=['POST'])
 def place_order():
+    blocked = demo_only()
+    if blocked:
+        return blocked
     data, err = read_json_body()
     if err:
         return err
@@ -164,6 +273,9 @@ def place_order():
 # 5. Cart checkout: {"items": [{"item_name": "...", "quantity": 2}, ...], "card_number": "..."}
 @app.route('/api/checkout', methods=['POST'])
 def checkout():
+    blocked = demo_only()
+    if blocked:
+        return blocked
     data, err = read_json_body()
     if err:
         return err
@@ -238,4 +350,5 @@ def handle_500(e):
 if __name__ == '__main__':
     # Debug mode is off unless FLASK_DEBUG=1. Its in-browser debugger lets anyone who
     # can reach the page run Python on your machine and inspect variables, card numbers included.
-    app.run(port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")
+    # Default 5055, not Flask's 5000: macOS AirPlay Receiver already listens on 5000.
+    app.run(port=int(os.environ.get("PORT", "5055")), debug=os.environ.get("FLASK_DEBUG") == "1")
