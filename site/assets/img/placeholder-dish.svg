@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450">
+<defs><radialGradient id="g" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#b04a22"/><stop offset="1" stop-color="#4d1a12"/></radialGradient></defs>
+<rect width="600" height="450" fill="url(#g)"/>
+<circle cx="300.0" cy="234.0" r="170" fill="#000" opacity=".18"/>
+<circle cx="300.0" cy="234.0" r="162" fill="#d8c3a0"/><circle cx="300.0" cy="234.0" r="151" fill="#e9dcc4"/>
+<circle cx="238" cy="189" r="32" fill="#f6efe4" stroke="#c9a46a" stroke-width="3.2"/><circle cx="238" cy="189" r="26" fill="#c8501e"/><circle cx="309" cy="158" r="32" fill="#f6efe4" stroke="#c9a46a" stroke-width="3.2"/><circle cx="309" cy="158" r="26" fill="#e3a12b"/><circle cx="371" cy="203" r="32" fill="#f6efe4" stroke="#c9a46a" stroke-width="3.2"/><circle cx="371" cy="203" r="26" fill="#7a2a12"/><circle cx="367" cy="279" r="32" fill="#f6efe4" stroke="#c9a46a" stroke-width="3.2"/><circle cx="367" cy="279" r="26" fill="#5d8a3a"/><circle cx="247" cy="287" r="32" fill="#f6efe4" stroke="#c9a46a" stroke-width="3.2"/><circle cx="247" cy="287" r="26" fill="#f1d9a0"/>
+<ellipse cx="292" cy="242" rx="45" ry="32" fill="#fbf6ea"/>
+<text x="300.0" y="428" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="14" fill="#fff" opacity=".7">Dish photo placeholder</text>
+</svg>

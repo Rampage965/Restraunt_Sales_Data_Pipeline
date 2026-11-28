@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Catering & Contact | {{ cfg.name }}, {{ cfg.address.city }} {{ cfg.address.region }}{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Parties · Offices · Celebrations</p>
+    <h1>Catering &amp; Contact</h1>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap split split-top">
+    <div class="prose">
+      <img class="split-img" src="assets/{{ cfg.photos.catering }}" alt="Catering spread from {{ cfg.name }}" loading="lazy" width="800" height="600">
+      <p>{{ cfg.catering.intro }}</p>
+      <ul class="check-list">
+        {% for line in cfg.catering.offerings %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+      <p class="muted">{{ cfg.catering.lead_time }}</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="tel:{{ cfg.phone_tel }}">Call {{ cfg.phone_display }}</a>
+        <a class="btn btn-outline" href="mailto:{{ cfg.email }}">Email {{ cfg.email }}</a>
+      </div>
+    </div>
+
+    {% if cfg.contact_form == "netlify" %}
+    <!-- Netlify Forms handles submissions (no backend needed). Set contact_form to "none" on other hosts. -->
+    <form class="card contact-form" name="catering" method="POST" action="catering.html?sent=1" data-netlify="true" netlify-honeypot="company_website">
+      <h2>Request a catering quote</h2>
+      <input type="hidden" name="form-name" value="catering">
+      <p class="visually-hidden"><label>Leave blank <input name="company_website" tabindex="-1" autocomplete="off"></label></p>
+      <p class="form-sent" hidden>Thanks! We received your request and will call you soon.</p>
+      <label>Name <input name="name" required autocomplete="name"></label>
+      <label>Phone <input name="phone" type="tel" required autocomplete="tel"></label>
+      <label>Email <input name="email" type="email" autocomplete="email"></label>
+      <div class="form-row">
+        <label>Event date <input name="date" type="date"></label>
+        <label>Guests <input name="guests" type="number" min="1" inputmode="numeric"></label>
+      </div>
+      <label>Details <textarea name="message" rows="4" placeholder="Type of event, dishes you'd like, pickup or delivery"></textarea></label>
+      <button class="btn btn-primary btn-block" type="submit">Send request</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

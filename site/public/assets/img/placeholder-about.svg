@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+<defs><radialGradient id="g" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#b5652a"/><stop offset="1" stop-color="#5a1c14"/></radialGradient></defs>
+<rect width="800" height="600" fill="url(#g)"/>
+<circle cx="400.0" cy="312.0" r="227" fill="#000" opacity=".18"/>
+<circle cx="400.0" cy="312.0" r="216" fill="#d8c3a0"/><circle cx="400.0" cy="312.0" r="201" fill="#e9dcc4"/>
+<circle cx="317" cy="253" r="43" fill="#f6efe4" stroke="#c9a46a" stroke-width="4.3"/><circle cx="317" cy="253" r="35" fill="#c8501e"/><circle cx="412" cy="211" r="43" fill="#f6efe4" stroke="#c9a46a" stroke-width="4.3"/><circle cx="412" cy="211" r="35" fill="#e3a12b"/><circle cx="495" cy="270" r="43" fill="#f6efe4" stroke="#c9a46a" stroke-width="4.3"/><circle cx="495" cy="270" r="35" fill="#7a2a12"/><circle cx="489" cy="371" r="43" fill="#f6efe4" stroke="#c9a46a" stroke-width="4.3"/><circle cx="489" cy="371" r="35" fill="#5d8a3a"/><circle cx="329" cy="383" r="43" fill="#f6efe4" stroke="#c9a46a" stroke-width="4.3"/><circle cx="329" cy="383" r="35" fill="#f1d9a0"/>
+<ellipse cx="389" cy="323" rx="60" ry="43" fill="#fbf6ea"/>
+<text x="400.0" y="570" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="18" fill="#fff" opacity=".7">About photo placeholder</text>
+</svg>

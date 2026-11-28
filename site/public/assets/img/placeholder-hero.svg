@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000">
+<defs><radialGradient id="g" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#a3401f"/><stop offset="1" stop-color="#3a1410"/></radialGradient></defs>
+<rect width="1600" height="1000" fill="url(#g)"/>
+<circle cx="800.0" cy="520.0" r="378" fill="#000" opacity=".18"/>
+<circle cx="800.0" cy="520.0" r="360" fill="#d8c3a0"/><circle cx="800.0" cy="520.0" r="335" fill="#e9dcc4"/>
+<circle cx="661" cy="421" r="72" fill="#f6efe4" stroke="#c9a46a" stroke-width="7.2"/><circle cx="661" cy="421" r="58" fill="#c8501e"/><circle cx="820" cy="352" r="72" fill="#f6efe4" stroke="#c9a46a" stroke-width="7.2"/><circle cx="820" cy="352" r="58" fill="#e3a12b"/><circle cx="958" cy="451" r="72" fill="#f6efe4" stroke="#c9a46a" stroke-width="7.2"/><circle cx="958" cy="451" r="58" fill="#7a2a12"/><circle cx="948" cy="619" r="72" fill="#f6efe4" stroke="#c9a46a" stroke-width="7.2"/><circle cx="948" cy="619" r="58" fill="#5d8a3a"/><circle cx="681" cy="639" r="72" fill="#f6efe4" stroke="#c9a46a" stroke-width="7.2"/><circle cx="681" cy="639" r="58" fill="#f1d9a0"/>
+<ellipse cx="782" cy="538" rx="101" ry="72" fill="#fbf6ea"/>
+<text x="800.0" y="950" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="35" fill="#fff" opacity=".7">Hero photo placeholder</text>
+</svg>

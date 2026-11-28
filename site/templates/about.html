@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}About Us | {{ cfg.name }}{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Our story</p>
+    <h1>About {{ cfg.name }}</h1>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap split">
+    <img class="split-img" src="assets/{{ cfg.photos.about }}" alt="The {{ cfg.name }} kitchen" width="800" height="600">
+    <div class="prose">
+      {% for para in cfg.story %}
+      <p>{{ para }}</p>
+      {% endfor %}
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{{ cfg.ordering_url }}">{{ cfg.order_button_text }}</a>
+        <a class="btn btn-outline" href="menu.html">View Menu</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

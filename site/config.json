@@ -1,0 +1,95 @@
+{
+  "_README": "Edit this file, then run: python scripts/build_site.py --draft to preview (lists every launch blocker), or without --draft for the launch build (refuses while blockers remain). Photo paths are relative to site/assets/ - drop real photos in site/assets/img/ and point to them here.",
+
+  "name": "Rajni Indian Cuisine",
+  "tagline": "South & North Indian kitchen in the heart of Suwanee",
+  "site_url": "https://www.example.com",
+  "ordering_url": "https://order.toasttab.com/online/rajni-indian-suwanee-3230-caliber-st-suite-c101",
+  "_order_button_help": "order_button_text is used on big buttons; order_button_short where space is tight (header nav, phone action bar).",
+  "order_button_text": "Order Pickup or Delivery",
+  "order_button_short": "Order Online",
+
+  "phone_display": "(201) 920-5046",
+  "phone_tel": "+12019205046",
+  "email": "catering@example.com",
+
+  "address": {
+    "street": "3230 Caliber St, Suite C101",
+    "city": "Suwanee",
+    "region": "GA",
+    "postal_code": "30024",
+    "country": "US"
+  },
+  "parking_note": "Free parking in the shopping center lot.",
+
+  "timezone": "America/New_York",
+  "hours_status": "placeholder",
+  "_hours_help": "24-hour times. A day can have several ranges (e.g. lunch + dinner). Empty list = closed that day.",
+  "hours": {
+    "mon": [],
+    "tue": [["11:30", "14:30"], ["17:00", "21:30"]],
+    "wed": [["11:30", "14:30"], ["17:00", "21:30"]],
+    "thu": [["11:30", "14:30"], ["17:00", "21:30"]],
+    "fri": [["11:30", "14:30"], ["17:00", "22:00"]],
+    "sat": [["11:30", "22:00"]],
+    "sun": [["11:30", "21:00"]]
+  },
+
+  "price_range": "$$",
+  "cuisines": ["Indian", "South Indian", "North Indian"],
+
+  "logo": "img/logo-placeholder.svg",
+  "photos": {
+    "hero": "img/placeholder-hero.svg",
+    "about": "img/placeholder-about.svg",
+    "catering": "img/placeholder-catering.svg",
+    "dish_default": "img/placeholder-dish.svg"
+  },
+
+  "_featured_help": "Names must match menu.json exactly. Photo is optional per dish.",
+  "featured_dishes": [
+    {"name": "Rajni Special Chicken Biryani", "photo": "img/placeholder-dish.svg"},
+    {"name": "Masala Dosa", "photo": "img/placeholder-dish.svg"},
+    {"name": "Chicken Chettinadu", "photo": "img/placeholder-dish.svg"},
+    {"name": "Paneer Tikka Kebab", "photo": "img/placeholder-dish.svg"}
+  ],
+
+  "story": [
+    "[Placeholder story] Rajni Indian Cuisine started with a simple idea: cook the food we grew up eating, the way our families made it.",
+    "[Placeholder story] From crisp dosas and fiery Chettinad curries to slow-cooked dum biryani and tandoor favorites, every dish is made fresh in our kitchen with whole spices ground in-house.",
+    "[Placeholder story] Whether you are stopping in for lunch or feeding a crowd, we would love to cook for you."
+  ],
+
+  "catering": {
+    "intro": "[Placeholder] From office lunches to weddings and pujas, we cater events of every size with full trays, buffet setup and custom menus.",
+    "offerings": [
+      "Half and full trays of curries, biryani and appetizers",
+      "Live dosa station for events",
+      "Custom vegetarian and Jain menus",
+      "Pickup or delivery in the Suwanee area"
+    ],
+    "lead_time": "[Placeholder] Please give us at least 48 hours notice for large orders."
+  },
+
+  "_contact_form_help": "\"netlify\" = working form when hosted on Netlify. \"none\" = hide the form (use on GitHub Pages).",
+  "contact_form": "netlify",
+
+  "social": {
+    "instagram": "",
+    "facebook": "",
+    "google_reviews": ""
+  },
+
+  "_launch_checks_help": "Set each to true once done. A normal build refuses to run until all are true (use --draft to preview).",
+  "launch_checks": {
+    "menu_json_verified_against_live_toast_menu": false
+  },
+
+  "meta_descriptions": {
+    "home": "Rajni Indian Cuisine in Suwanee, GA - dosas, biryani, Chettinad curries and tandoor specials. Order online for pickup or delivery, or dine in at 3230 Caliber St.",
+    "menu": "Full menu for Rajni Indian Cuisine in Suwanee, GA: soups, veg and non-veg appetizers, dosas, biryani, curries, tandoor breads and desserts.",
+    "about": "The story behind Rajni Indian Cuisine, a family-run South and North Indian restaurant in Suwanee, Georgia.",
+    "hours": "Hours, address, directions and parking for Rajni Indian Cuisine, 3230 Caliber St, Suite C101, Suwanee, GA.",
+    "catering": "Indian catering in Suwanee and Gwinnett County - trays, dosa stations and custom menus for parties, offices and events."
+  }
+}

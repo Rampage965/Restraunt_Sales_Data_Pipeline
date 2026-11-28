@@ -1,0 +1,3 @@
+# Netlify: serve the prebuilt public website (run `python scripts/build_site.py` and commit before pushing).
+[build]
+  publish = "site/public"

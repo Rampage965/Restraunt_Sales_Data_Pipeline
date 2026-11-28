@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Hours & Location | {{ cfg.name }}, {{ cfg.address.city }} {{ cfg.address.region }}{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Visit us</p>
+    <h1>Hours &amp; Location</h1>
+    <p><span class="open-status open-status--pill js-open-status">Hours</span></p>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap split split-top">
+    <div class="card">
+      <h2>Hours</h2>
+      <table class="hours-table">
+        {% for row in hours_rows %}
+        <tr data-day="{{ row.key }}"><th scope="row">{{ row.day }}</th><td>{% for r in row.ranges %}<span class="range">{{ r }}</span>{% endfor %}</td></tr>
+        {% endfor %}
+      </table>
+      <p class="muted">Hours may vary on holidays. Call ahead to be sure.</p>
+    </div>
+    <div class="card">
+      <h2>Location</h2>
+      <address>
+        <strong>{{ cfg.name }}</strong><br>
+        {{ cfg.address.street }}<br>
+        {{ cfg.address.city }}, {{ cfg.address.region }} {{ cfg.address.postal_code }}
+      </address>
+      <p>{{ cfg.parking_note }}</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{{ directions_url }}" target="_blank" rel="noopener">Get Directions</a>
+        <a class="btn btn-outline" href="tel:{{ cfg.phone_tel }}">Call {{ cfg.phone_display }}</a>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="map">
+      <iframe src="{{ map_embed_url }}" title="Map to {{ cfg.name }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Menu | {{ cfg.name }}, {{ cfg.address.city }} {{ cfg.address.region }}{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Dine in · Pickup</p>
+    <h1>Our Menu</h1>
+    <p>Prices and availability may change. <a href="{{ cfg.ordering_url }}">Order online</a> for pickup or delivery.</p>
+  </div>
+</section>
+
+<div class="menu-tools">
+  <div class="wrap">
+    <label class="search">
+      <span class="visually-hidden">Search the menu</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+      <input id="menu-search" type="search" placeholder="Search dosa, paneer, biryani…" autocomplete="off">
+    </label>
+    <nav class="jump-bar" aria-label="Menu categories">
+      {% for cat in menu %}
+      <a href="#{{ cat.slug }}" data-target="{{ cat.slug }}">{{ cat.name }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</div>
+
+<div class="wrap menu-body">
+  <p class="menu-empty" id="menu-empty" hidden>No dishes match your search.</p>
+  {% for cat in menu %}
+  <section class="menu-section" id="{{ cat.slug }}">
+    <h2>{{ cat.name }}{% if cat.veg %} <span class="veg-badge" title="Vegetarian">Veg</span>{% endif %}</h2>
+    <ul class="menu-list">
+      {% for it in cat.dishes %}
+      <li class="menu-item{% if not it.in_stock %} is-unavailable{% endif %}" data-search="{{ (it.name ~ ' ' ~ it.description ~ ' ' ~ cat.name) | lower }}">
+        <div class="menu-line">
+          <h3>{{ it.name }}</h3>
+          <span class="leader" aria-hidden="true"></span>
+          <span class="price">${{ "%.2f"|format(it.price) }}</span>
+        </div>
+        {% if it.description %}<p>{{ it.description }}</p>{% endif %}
+        {% if not it.in_stock %}<p class="tag-unavailable">Currently unavailable</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  <p class="menu-note">Please tell us about any allergies when ordering. Spice levels can be adjusted on most dishes.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ cfg.name }} | Indian Restaurant in {{ cfg.address.city }}, {{ cfg.address.region }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <img class="hero-img" src="assets/{{ cfg.photos.hero }}" alt="Dishes from {{ cfg.name }}" fetchpriority="high">
+  <div class="hero-shade"></div>
+  <div class="wrap hero-content">
+    <p class="eyebrow">{{ cfg.address.city }}, Georgia</p>
+    <h1>{{ cfg.name }}</h1>
+    <p class="hero-tagline">{{ cfg.tagline }}</p>
+    <p><span class="open-status open-status--pill js-open-status">Hours</span></p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="{{ cfg.ordering_url }}">{{ cfg.order_button_text }}</a>
+      <a class="btn btn-ghost" href="tel:{{ cfg.phone_tel }}" aria-label="Call {{ cfg.phone_display }}">Call Us</a>
+      <a class="btn btn-ghost" href="{{ directions_url }}" target="_blank" rel="noopener">Directions</a>
+    </div>
+  </div>
+</section>
+
+<section class="info-strip">
+  <div class="wrap info-grid">
+    <a class="info-card" href="hours.html">
+      <span class="info-label">Today</span>
+      <span class="info-value js-today-hours">See hours</span>
+    </a>
+    <a class="info-card" href="{{ directions_url }}" target="_blank" rel="noopener">
+      <span class="info-label">Find us</span>
+      <span class="info-value">{{ cfg.address.street }}</span>
+    </a>
+    <a class="info-card" href="tel:{{ cfg.phone_tel }}">
+      <span class="info-label">Call</span>
+      <span class="info-value">{{ cfg.phone_display }}</span>
+    </a>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">From our kitchen</p>
+      <h2>House favorites</h2>
+    </div>
+    <div class="dish-grid">
+      {% for dish in featured %}
+      <article class="dish-card">
+        <img src="assets/{{ dish.photo }}" alt="{{ dish.name }}" loading="lazy" width="600" height="450">
+        <div class="dish-body">
+          <h3>{{ dish.name }}</h3>
+          <p>{{ dish.description }}</p>
+          <p class="dish-price">${{ "%.2f"|format(dish.price) }}</p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <p class="center"><a class="btn btn-outline" href="menu.html">See the full menu ({{ item_count }} dishes)</a></p>
+  </div>
+</section>
+
+<section class="section section-split">
+  <div class="wrap split">
+    <img class="split-img" src="assets/{{ cfg.photos.about }}" alt="Inside {{ cfg.name }}" loading="lazy" width="800" height="600">
+    <div>
+      <p class="eyebrow">Our story</p>
+      <h2>Cooked the way our families make it</h2>
+      <p>{{ cfg.story[0] }}</p>
+      <a class="btn btn-outline" href="about.html">Read our story</a>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap split split-reverse">
+    <img class="split-img" src="assets/{{ cfg.photos.catering }}" alt="Catering trays from {{ cfg.name }}" loading="lazy" width="800" height="600">
+    <div>
+      <p class="eyebrow">Catering</p>
+      <h2>Feeding a crowd?</h2>
+      <p>{{ cfg.catering.intro }}</p>
+      <a class="btn btn-outline" href="catering.html">Plan your event</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
