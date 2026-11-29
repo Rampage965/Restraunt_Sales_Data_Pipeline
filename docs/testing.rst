@@ -73,6 +73,15 @@ on every pull request, with two jobs:
     and builds this documentation with ``sphinx -W --keep-going``, so a broken
     cross-reference, a bad docstring or a missing page fails the build.
 
+Publishing the docs
+-------------------
+
+``.github/workflows/docs-pages.yml`` rebuilds the docs (with ``-W``) on every push to
+``main`` and publishes them to GitHub Pages at
+https://rampage965.github.io/Restraunt_Sales_Data_Pipeline/. It can also be run by
+hand from the Actions tab. One-time repo setting: *Settings → Pages → Build and
+deployment → Source: GitHub Actions*.
+
 Building the docs
 -----------------
 

@@ -79,6 +79,8 @@ Every route except `/login` requires the owner login. API errors return JSON wit
 
 ## Developer docs
 
+**Online: https://rampage965.github.io/Restraunt_Sales_Data_Pipeline/** (rebuilt and published by GitHub Actions on every push to `main`).
+
 Full developer documentation (Sphinx, styled like docs.python.org) lives in `docs/`: overview, tutorials, a reference page per module, the HTTP API, data model, configuration, security, glossary and changelog.
 
 ```bash

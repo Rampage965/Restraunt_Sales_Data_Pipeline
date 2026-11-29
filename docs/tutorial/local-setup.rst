@@ -89,4 +89,5 @@ touch your database. See :doc:`/testing`.
     python -m sphinx -W --keep-going -b html docs docs/_build/html
     open docs/_build/html/index.html        # macOS; on Linux use xdg-open
 
-``-W`` turns every warning into an error, the same as CI.
+``-W`` turns every warning into an error, the same as CI. The published copy is at
+https://rampage965.github.io/Restraunt_Sales_Data_Pipeline/.

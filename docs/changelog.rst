@@ -11,7 +11,8 @@ Phase D --- Developer documentation
 * This documentation: Sphinx with python-docs-theme, autodoc + napoleon. Overview,
   tutorials, library reference, HTTP API, data model, configuration, security,
   testing, glossary and changelog.
-* CI builds the docs with warnings as errors.
+* CI builds the docs with warnings as errors, and publishes them to GitHub Pages on
+  every push to ``main``.
 * No behavior changes.
 
 Phase 5b --- Food-cost editor, mobile layout, backups
