@@ -12,7 +12,7 @@ import pytest
 import server
 from conftest import ROOT
 
-DOCUMENTED_MODULES = ["pos_system.py", "server.py", "analytics.py", "scripts/build_site.py",
+DOCUMENTED_MODULES = ["pos_system.py", "server.py", "analytics.py", "competitors.py", "scripts/build_site.py",
                       "scripts/seed_data.py", "scripts/set_password.py", "scripts/backup_db.py"]
 
 

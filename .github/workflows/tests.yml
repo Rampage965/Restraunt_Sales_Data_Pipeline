@@ -39,7 +39,7 @@ jobs:
           PYTHONPATH: .:scripts
         run: >
           python -m pytest -p no:cacheprovider --doctest-modules
-          pos_system.py server.py analytics.py scripts/build_site.py
+          pos_system.py server.py analytics.py competitors.py scripts/build_site.py
           scripts/seed_data.py scripts/set_password.py scripts/backup_db.py
       - name: Build docs (warnings are errors)
         run: python -m sphinx -W --keep-going -b html docs docs/_build/html

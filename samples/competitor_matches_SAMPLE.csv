@@ -1,0 +1,9 @@
+# Sample manual match overrides, to go with competitors_SAMPLE_FAKE.csv.
+# restaurant: blank = applies to every restaurant. our_item: exact name from our menu,
+# or - to say "this is NOT one of our dishes" (stops a wrong fuzzy match).
+restaurant,competitor_item,our_item
+,Chicken 65 Dry,Chicken 65
+,Samosa,Veg Samosa (3 pieces)
+,Idli,Idli (3 pieces)
+,Malai Kofta,-
+FAKE Curry Corner,Naan,Plain Naan

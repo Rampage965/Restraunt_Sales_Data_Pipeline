@@ -3,6 +3,21 @@ Changelog
 
 Changes by phase, newest first. Every phase updates this page.
 
+Phase C --- Competitor comparison
+---------------------------------
+
+* New Competitors tab (``/competitors``): our price vs competitor min/median/max per
+  dish, dishes priced more than 10% above/below the median, dishes competitors sell
+  that we don't, menu variety by category per restaurant, data freshness (stale after
+  60 days) and a review list of fuzzy matches and near misses.
+* Data comes from ``competitors.csv``, filled in by hand and uploaded at
+  ``/competitors/upload`` (validated, all-or-nothing, previous file kept). Nothing is
+  ever scraped.
+* Dish matching: manual overrides (``competitor_matches.csv``), exact names, then
+  fuzzy matching with ``difflib``.
+* Fake sample files in ``samples/``; refused by the real dashboard.
+* New ``COMPETITOR_DIR`` setting. Phone nav now wraps so every link stays visible.
+
 Phase D --- Developer documentation
 -----------------------------------
 

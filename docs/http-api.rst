@@ -86,6 +86,46 @@ Pages
 
         curl -b cookies.txt http://127.0.0.1:5055/costs
 
+``GET /competitors``
+    *Login required.* :func:`server.competitors_page`. The competitor comparison:
+    our price vs competitor min/median/max per dish, dishes priced high/low, dishes
+    competitors sell that we don't, menu variety by category, data freshness and
+    matches to review. Shows "No competitor data yet" until a file is uploaded. 200.
+
+    .. code-block:: bash
+
+        curl -b cookies.txt http://127.0.0.1:5055/competitors
+
+``GET /competitors/upload``, ``POST /competitors/upload``
+    *Login required.* :func:`server.competitors_upload`. GET shows the upload page.
+    POST is ``multipart/form-data`` with fields ``kind`` (``competitors`` or
+    ``matches``) and ``file`` (the CSV, UTF-8, up to 1 MB; the 16 KB limit doesn't
+    apply here). The whole file is validated; nothing is saved unless it is all valid.
+    Formats: :ref:`competitor-files`.
+
+    ======  ==============================================================
+    200     Saved (the page says how many rows) or the GET page.
+    400     Missing ``kind``/``file``, not UTF-8, or invalid rows (every
+            problem listed with its line number), or sample data while
+            ``DEMO_MODE`` is off.
+    413     File over 1 MB.
+    ======  ==============================================================
+
+    .. code-block:: bash
+
+        curl -b cookies.txt -F kind=competitors -F file=@competitors.csv \
+             http://127.0.0.1:5055/competitors/upload
+
+``GET /competitors/download/<kind>``
+    *Login required.* :func:`server.competitors_download`. The current
+    ``competitors.csv`` (``kind=competitors``) or ``competitor_matches.csv``
+    (``kind=matches``) as a download, to edit and re-upload. 404 if the kind is
+    unknown or nothing was uploaded yet.
+
+    .. code-block:: bash
+
+        curl -b cookies.txt -OJ http://127.0.0.1:5055/competitors/download/competitors
+
 ``GET /``
     *Login required, demo.* :func:`server.home`. The demo POS page (200), or 302 to
     ``/orders`` when demo mode is off.

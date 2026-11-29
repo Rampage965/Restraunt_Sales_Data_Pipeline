@@ -59,6 +59,7 @@ Test cards (demo checkout): `4242 4242 4242 4242` approves, `4000 0000 0000 0002
 | `SECRET_KEY`, `OWNER_PASSWORD_HASH` | Owner login. Set them with `scripts/set_password.py` |
 | `DEMO_MODE` | `1` = ordering page, checkout and seed script enabled. `0` (default) = dashboard only |
 | `DATABASE` | SQLite file. Keep the real DB (e.g. `rajni_real.db`) separate from the demo DB |
+| `COMPETITOR_DIR` | Folder for uploaded competitor CSVs (default `data`, gitignored) |
 | `SECURE_COOKIES` | `1` on HTTPS hosts, `0` for local http |
 | `PORT`, `FLASK_DEBUG` | Local dev server only. Never set `FLASK_DEBUG=1` on a public server |
 
@@ -69,6 +70,9 @@ Test cards (demo checkout): `4242 4242 4242 4242` approves, `4000 0000 0000 0002
 | `/login`, `/logout` | GET/POST, POST | The only public page is `/login` |
 | `/orders?start=YYYY-MM-DD&end=YYYY-MM-DD` | GET | Sales dashboard (default: last 90 days) |
 | `/costs` | GET | Food-cost editor with live margin % |
+| `/competitors` | GET | Competitor price comparison (from a hand-filled CSV; never scraped) |
+| `/competitors/upload` | GET/POST | Upload `competitors.csv` / `competitor_matches.csv` (samples in `samples/`, fake) |
+| `/competitors/download/<kind>` | GET | Download the current competitor file to edit |
 | `/api/costs` | POST | Save costs: `{"costs": [{"name": "...", "cost": "1.50"}]}`. Non-negative, max 2 decimals; all-or-nothing |
 | `/` | GET | Demo ordering page (DEMO_MODE only) |
 | `/api/menu` | GET | Menu as JSON |

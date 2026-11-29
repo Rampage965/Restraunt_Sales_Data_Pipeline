@@ -77,6 +77,20 @@ Input handling
 * **Errors.** API errors are JSON with safe messages; exception details are never
   sent to the client (500 handler). Flask's debugger is off unless ``FLASK_DEBUG=1``.
 
+Competitor data
+---------------
+
+* **No scraping.** The app never fetches competitors' websites. The owner records
+  prices by hand; ``source_url`` is only a note and is never requested.
+* **Safe links.** ``source_url`` must start with ``http://`` or ``https://`` (a
+  ``javascript:`` link would run code when clicked), is HTML-escaped, and opens with
+  ``rel="noopener noreferrer nofollow"``.
+* **Upload limits.** Only the competitor upload accepts up to 1 MB (set per request);
+  every other route keeps the 16 KB limit. At most 5,000 rows. Files are validated
+  completely before anything is saved, and written atomically.
+* **Sample data can't reach the real dashboard.** Restaurant names containing "FAKE"
+  are refused unless ``DEMO_MODE=1``.
+
 Data safety
 -----------
 

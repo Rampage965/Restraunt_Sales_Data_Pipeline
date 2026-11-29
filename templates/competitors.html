@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include "_head.html" %}
+    <title>Competitors · Rajni Indian Cuisine</title>
+</head>
+<body>
+{% set active = "competitors" %}
+{% include "_header.html" %}
+<main class="wrap">
+    <div class="page-head">
+        <div><p class="eyebrow">Competitors</p><h1>How our prices compare</h1></div>
+        <a class="btn btn-outline" href="{{ url_for('competitors_upload') }}">Update data</a>
+    </div>
+
+    {% for p in problems %}<div class="alert alert-error" role="alert">{{ p }}</div>{% endfor %}
+
+    {% if not report %}
+    <div class="card">
+        <h2>No competitor data yet</h2>
+        <p>Check a few competitors' menus, record each dish in <b>competitors.csv</b>
+           (restaurant, item name, category, price, date checked, source URL) and
+           <a href="{{ url_for('competitors_upload') }}">upload it</a>.</p>
+    </div>
+    {% else %}
+
+    {% if report.stale_rows %}
+    <div class="alert alert-error" role="status">
+        {{ report.stale_rows }} price{{ "s were" if report.stale_rows != 1 else " was" }} checked more than
+        {{ stale_days }} days ago (marked <span class="badge badge-stale">stale</span>). Re-check those menus and upload again.
+    </div>
+    {% endif %}
+
+    <div class="kpis">
+        <div class="kpi"><div class="label">Restaurants</div><div class="value">{{ report.restaurants }}</div></div>
+        <div class="kpi"><div class="label">Dishes compared</div><div class="value">{{ report.prices|length }}</div></div>
+        <div class="kpi"><div class="label">Priced high</div><div class="value">{{ report.high|length }}</div></div>
+        <div class="kpi"><div class="label">Priced low</div><div class="value">{{ report.low|length }}</div></div>
+    </div>
+
+    <div class="split-2">
+        <div class="card">
+            <h2>Priced high</h2>
+            <p class="note" style="margin-top:0">More than {{ band }}% above the competitors' median.</p>
+            {% if report.high %}
+            <ul class="plain-list">
+                {% for d in report.high %}
+                <li><span>{{ d.item }}{% if d.stale %} <span class="badge badge-stale">stale</span>{% endif %}</span>
+                    <span class="num">{{ d.our_cents|dollars }} vs {{ d.median_cents|dollars }} · +{{ d.diff_pct }}%</span></li>
+                {% endfor %}
+            </ul>
+            {% else %}<p>None.</p>{% endif %}
+        </div>
+        <div class="card">
+            <h2>Priced low</h2>
+            <p class="note" style="margin-top:0">More than {{ band }}% below the competitors' median.</p>
+            {% if report.low %}
+            <ul class="plain-list">
+                {% for d in report.low %}
+                <li><span>{{ d.item }}{% if d.stale %} <span class="badge badge-stale">stale</span>{% endif %}</span>
+                    <span class="num">{{ d.our_cents|dollars }} vs {{ d.median_cents|dollars }} · {{ d.diff_pct }}%</span></li>
+                {% endfor %}
+            </ul>
+            {% else %}<p>None.</p>{% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Our price vs competitors</h2>
+        <div class="table-scroll">
+        <table class="sticky-first">
+            <tr><th>Dish</th><th class="num">Ours</th><th class="num">Min</th><th class="num">Median</th><th class="num">Max</th>
+                <th class="num">Prices</th><th class="num">vs median</th><th></th></tr>
+            {% for d in report.prices %}
+            <tr><td>{{ d.item }}</td>
+                <td class="num">{{ d.our_cents|dollars }}</td><td class="num">{{ d.min_cents|dollars }}</td>
+                <td class="num">{{ d.median_cents|dollars }}</td><td class="num">{{ d.max_cents|dollars }}</td>
+                <td class="num">{{ d.n }}</td>
+                <td class="num">{{ "%+.1f"|format(d.diff_pct) }}%</td>
+                <td><span class="badge badge-{{ d.position|replace(' ', '') }}">{{ d.position }}</span>
+                    {% if d.stale %}<span class="badge badge-stale">stale</span>{% endif %}</td></tr>
+            {% endfor %}
+        </table>
+        </div>
+        <details>
+            <summary>Where each price came from</summary>
+            <div class="table-scroll">
+            <table class="sticky-first">
+                <tr><th>Our dish</th><th>Restaurant</th><th>Their name</th><th class="num">Price</th><th>Checked</th><th>Source</th></tr>
+                {% for d in report.prices %}{% for p in d.points %}
+                <tr><td>{{ d.item }}</td><td>{{ p.restaurant }}</td><td>{{ p.item_name }}</td>
+                    <td class="num">{{ p.price_cents|dollars }}</td>
+                    <td>{{ p.date_checked }}{% if p.date_checked and (today - p.date_checked).days > stale_days %} <span class="badge badge-stale">stale</span>{% endif %}</td>
+                    <td>{% if p.source_url %}<a href="{{ p.source_url }}" rel="noopener noreferrer nofollow" target="_blank">link</a>{% endif %}</td></tr>
+                {% endfor %}{% endfor %}
+            </table>
+            </div>
+        </details>
+    </div>
+
+    <div class="card">
+        <h2>Dishes they have that we don't ({{ report.missing|length }})</h2>
+        {% if report.missing %}
+        <div class="table-scroll">
+        <table class="sticky-first">
+            <tr><th>Dish</th><th>Category</th><th>Offered by</th><th class="num">Price</th><th></th></tr>
+            {% for m in report.missing %}
+            <tr><td>{{ m.item }}</td><td>{{ m.category }}</td><td>{{ m.restaurants|join(", ") }}</td>
+                <td class="num">{{ m.min_cents|dollars }}{% if m.max_cents != m.min_cents %}–{{ m.max_cents|dollars }}{% endif %}</td>
+                <td>{% if m.stale %}<span class="badge badge-stale">stale</span>{% endif %}</td></tr>
+            {% endfor %}
+        </table>
+        </div>
+        {% else %}<p>Every competitor dish matches one of ours.</p>{% endif %}
+    </div>
+
+    <div class="card">
+        <h2>Menu variety by category</h2>
+        <div class="table-scroll">
+        <table class="sticky-first">
+            <tr><th>Restaurant</th>{% for c in report.variety.categories %}<th class="num">{{ c }}</th>{% endfor %}<th class="num">Total</th></tr>
+            {% for r in report.variety.rows %}
+            <tr><td>{{ r.restaurant }}</td>
+                {% for c in report.variety.categories %}<td class="num">{{ r.counts.get(c, "–") }}</td>{% endfor %}
+                <td class="num"><b>{{ r.total }}</b></td></tr>
+            {% endfor %}
+        </table>
+        </div>
+        <p class="note">Counts only the dishes recorded in competitors.csv, so a competitor's
+            numbers are only as complete as what was checked.</p>
+    </div>
+
+    <div class="card">
+        <h2>How fresh is the data?</h2>
+        <div class="table-scroll">
+        <table class="sticky-first">
+            <tr><th>Restaurant</th><th class="num">Dishes</th><th>Last checked</th><th>Oldest</th><th class="num">Stale</th></tr>
+            {% for f in report.freshness %}
+            <tr><td>{{ f.restaurant }}</td><td class="num">{{ f.dishes }}</td><td>{{ f.last_checked }}</td>
+                <td>{{ f.oldest_checked }}</td>
+                <td class="num">{% if f.stale_items %}<span class="badge badge-stale">{{ f.stale_items }}</span>{% else %}0{% endif %}</td></tr>
+            {% endfor %}
+        </table>
+        </div>
+        <p class="note">Stale = checked more than {{ stale_days }} days ago. Stale prices are still compared, but marked.</p>
+    </div>
+
+    <div class="card">
+        <h2>Check the matching</h2>
+        <details{% if report.near_misses %} open{% endif %}>
+            <summary>Close but not matched ({{ report.near_misses|length }})</summary>
+            {% if report.near_misses %}
+            <div class="table-scroll">
+            <table class="sticky-first">
+                <tr><th>Their dish</th><th>Restaurant</th><th>Closest of ours</th><th class="num">Score</th></tr>
+                {% for r in report.near_misses %}
+                <tr><td>{{ r.item_name }}</td><td>{{ r.restaurant }}</td><td>{{ r.best_guess }}</td><td class="num">{{ "%.2f"|format(r.score) }}</td></tr>
+                {% endfor %}
+            </table>
+            </div>
+            {% endif %}
+            <p class="note">Most of these are different dishes, which is fine. If one IS the same
+                dish, add a line to competitor_matches.csv like
+                <code>,Chicken 65 Dry,Chicken 65</code> (their name, then ours).</p>
+        </details>
+        <details>
+            <summary>Matched by similar spelling ({{ report.review|length }})</summary>
+            <div class="table-scroll">
+            <table class="sticky-first">
+                <tr><th>Their dish</th><th>Restaurant</th><th>Matched to</th><th class="num">Score</th></tr>
+                {% for r in report.review %}
+                <tr><td>{{ r.item_name }}</td><td>{{ r.restaurant }}</td><td>{{ r.our_item }}</td><td class="num">{{ "%.2f"|format(r.score) }}</td></tr>
+                {% endfor %}
+            </table>
+            </div>
+            <p class="note">If one of these is wrong, add a line to competitor_matches.csv with
+                <code>-</code> as our_item (not on our menu) or the correct dish.</p>
+        </details>
+    </div>
+    {% endif %}
+</main>
+</body>
+</html>

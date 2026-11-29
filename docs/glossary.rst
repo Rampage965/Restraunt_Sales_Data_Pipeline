@@ -34,6 +34,12 @@ Glossary
       What the ingredients of one plate cost. Set per item on the Food costs page;
       used for :term:`gross margin`.
 
+   fuzzy matching
+      Deciding two differently spelled names mean the same thing ("Chiken Tikka
+      Masala" = "Chicken Tikka Masala") by how similar they are, scored 0-1. Used to
+      match competitor dishes to ours (:func:`competitors.name_score`); a score of
+      0.85 or more counts as a match. Overrides handle the cases it gets wrong.
+
    gross margin
       Revenue minus food cost, in dollars or as a percentage of revenue:
       ``(price - cost) / price``. Items with no cost on file are left out rather
@@ -83,6 +89,10 @@ Glossary
    session fixation
       An attack where someone plants a known session id before the victim logs in.
       Prevented by clearing the session at login.
+
+   stale
+      A competitor price checked more than 60 days ago. Still compared, but marked so
+      the owner knows to re-check it.
 
    source
       Column on ``orders`` recording where an order came from (``web_cart``,

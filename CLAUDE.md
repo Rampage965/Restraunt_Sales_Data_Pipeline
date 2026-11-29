@@ -29,10 +29,10 @@ Flask (server.py), SQLite, pos_system.py (DB logic + terminal POS), menu.json lo
 - [x] 5b Food-cost editor page + mobile-friendly layout for all pages. Costs live in the DB only (menu.json cost = starting value for new items). Owner pages share the website's look (static/app.css). scripts/backup_db.py: daily DB backup, keeps 14.
 - [x] 6 Tests + CI: pytest (checkout validation, full card never stored, analytics math on known data, login required on protected pages, import dedupe + no card/customer data stored) with temp DB. GitHub Actions on every push.
 - [x] D Developer docs (docs.python.org style): Google-style docstrings everywhere; Sphinx + python-docs-theme + autodoc/napoleon in docs/ (overview, tutorials incl. "life of an order", library reference per module, HTTP API, data model, configuration, security, testing & CI, glossary, changelog); sphinx -W in CI. No behavior changes.
+- [x] C Competitor comparison tab: competitors.csv (restaurant, item name, category, price, date checked, source URL) filled in by hand + upload page, never scraped; files in COMPETITOR_DIR (default data/, gitignored). Matching: competitor_matches.csv overrides → exact → difflib fuzzy (0.85, numbers must agree). Our price vs min/median/max, high/low (>10% from median), dishes we don't offer, variety by category, stale after 60 days. Fake samples in samples/ (refused unless DEMO_MODE=1).
 - [x] 7 Deploy prep + README: pinned requirements.txt, env-var config, PythonAnywhere instructions. README: description, screenshot placeholders, architecture, setup, short list of routes/endpoints, tests, demo link placeholder (public demo copy with seed data).
 
 ## Future phases (not started)
-- [ ] C Competitor comparison tab on the dashboard.
 - [ ] O Our own online ordering site. Discuss with dad first.
 - [ ] H Hosting on dad's paid hosting. Discuss with dad first.
 - [ ] P AI phone answering. Discuss with dad first.

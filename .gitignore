@@ -17,3 +17,6 @@ backups/
 
 # Built documentation
 docs/_build/
+
+# Uploaded competitor CSVs (owner data; see COMPETITOR_DIR)
+data/

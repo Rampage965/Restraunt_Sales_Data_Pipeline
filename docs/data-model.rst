@@ -110,5 +110,10 @@ Files outside the database
     value only), ``description``, ``in_stock``.
 ``daily_ledger_YYYY-MM-DD.json``
     Written by the terminal's close-out (:func:`pos_system.close_out_day`). Gitignored.
+``<COMPETITOR_DIR>/competitors.csv``, ``competitor_matches.csv``
+    Competitor prices and match overrides uploaded on the Competitors page (formats in
+    :ref:`competitor-files`). The previous upload of each is kept as ``*.prev.csv``.
+    Not in the database: they are the owner's own spreadsheet, replaced as a whole on
+    each upload. Gitignored.
 ``backups/<db>-YYYY-MM-DD.db``
     Daily copies from :mod:`backup_db`, newest 14 kept. Gitignored.

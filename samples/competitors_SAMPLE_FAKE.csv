@@ -1,0 +1,38 @@
+# FAKE SAMPLE DATA FOR TESTING ONLY. These restaurants, prices and links are made up.
+# Upload this only to the demo copy (DEMO_MODE=1); the real dashboard refuses restaurant names containing "FAKE".
+# Lines starting with # are ignored.
+restaurant,item_name,category,price,date_checked,source_url
+FAKE Spice Garden,Chicken 65 Dry,Non Veg Appetizers,14.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Chiken Tikka Masala,Non Veg Curries,17.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Butter Chicken,Non Veg Curries,17.49,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Masala Dosai,Dosa Specials,12.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Mysore Masala Dosa,Dosa Specials,14.49,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Garlic Naan,Tandoor Breads,4.49,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Hyderabadi Chicken Biryani,Signature Specials (Biryani),16.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Goat Biryani,Signature Specials (Biryani),19.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Samosa,Veg Appetizers,7.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Gobi Manchurian,Indo-Chinese,13.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Mango Lassi,Beverages,4.49,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Gulab Jamoon,Desserts,6.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Spice Garden,Malai Kofta,Veg Curries,15.99,2026-11-10,https://example.com/fake-spice-garden/menu
+FAKE Curry Corner,Chicken 65,Non Veg Appetizers,12.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Chicken Tikka Masala,Non Veg Curries,15.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Butter Chicken,Non Veg Curries,15.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Tandoori Chicken,Tandoor Specials,16.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Naan,Tandoor Breads,2.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Garlic Naan,Tandoor Breads,3.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Palak Paneer,Veg Curries,14.49,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Chana Masala,Veg Curries,12.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Dal Makhani,Veg Curries,13.49,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Gobi Manchurian,Indo-Chinese,12.49,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Mango Lassi,Beverages,3.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Curry Corner,Rasamalai,Desserts,6.99,2026-10-20,https://example.com/fake-curry-corner
+FAKE Dosa Hut,Plain Dosai,Dosa Specials,10.99,2026-08-15,https://example.com/fake-dosa-hut
+FAKE Dosa Hut,Masala Dosa,Dosa Specials,11.99,2026-08-15,https://example.com/fake-dosa-hut
+FAKE Dosa Hut,Onion Rava Dosa,Dosa Specials,13.49,2026-08-15,https://example.com/fake-dosa-hut
+FAKE Dosa Hut,Medu Vada,Veg Appetizers,8.99,2026-08-15,https://example.com/fake-dosa-hut
+FAKE Dosa Hut,Idli,Veg Appetizers,8.49,2026-08-15,https://example.com/fake-dosa-hut
+FAKE Dosa Hut,Chicken 65,Non Veg Appetizers,13.49,2026-08-15,https://example.com/fake-dosa-hut
+FAKE Dosa Hut,Kothu Parotta,Dosa Specials,13.99,2026-08-15,https://example.com/fake-dosa-hut
+FAKE Dosa Hut,Madras Filter Coffee,Beverages,3.49,2026-08-15,https://example.com/fake-dosa-hut
+FAKE Dosa Hut,Chicken 65,Non Veg Appetizers,13.99,2026-11-20,https://example.com/fake-dosa-hut

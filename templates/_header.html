@@ -9,6 +9,7 @@
     <nav class="app-nav" aria-label="Owner pages">
       <a href="{{ url_for('orders_page') }}"{% if active == "dashboard" %} aria-current="page"{% endif %}>Sales</a>
       <a href="{{ url_for('costs_page') }}"{% if active == "costs" %} aria-current="page"{% endif %}>Food costs</a>
+      <a href="{{ url_for('competitors_page') }}"{% if active == "competitors" %} aria-current="page"{% endif %}>Competitors</a>
       {% if demo_mode %}<a href="{{ url_for('home') }}"{% if active == "pos" %} aria-current="page"{% endif %}>POS</a>{% endif %}
       <form method="post" action="{{ url_for('logout') }}"><button type="submit">Log out</button></form>
     </nav>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include "_head.html" %}
+    <title>Upload competitor data · Rajni Indian Cuisine</title>
+</head>
+<body>
+{% set active = "competitors" %}
+{% include "_header.html" %}
+<main class="wrap wrap-narrow">
+    <p class="eyebrow">Competitors</p>
+    <h1>Upload competitor data</h1>
+    <p class="muted">Check competitors' menus yourself (their website or a printed menu) and
+        record the prices in a spreadsheet. This app never visits their websites.
+        <a href="{{ url_for('competitors_page') }}">Back to the comparison →</a></p>
+
+    {% if success %}<div class="alert alert-ok" role="status">✓ {{ success }}</div>{% endif %}
+    {% for w in warnings or [] %}<div class="alert alert-ok" role="status">Note: {{ w }}</div>{% endfor %}
+    {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}
+        {% if errors %}<ul>{% for e in errors[:20] %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% if errors|length > 20 %}<p>…and {{ errors|length - 20 }} more.</p>{% endif %}{% endif %}
+    </div>
+    {% endif %}
+
+    {% for kind, title, help in [
+        ("competitors", "Competitor prices (competitors.csv)", "One row per dish per restaurant. Uploading replaces the whole file, so keep adding to the same spreadsheet; you can keep old checks in it, the newest price per dish is used."),
+        ("matches", "Match overrides (competitor_matches.csv)", "Optional. Fixes dishes the automatic matching gets wrong or misses.")] %}
+    <div class="card">
+        <h2>{{ title }}</h2>
+        <p>{{ help }}</p>
+        <p class="note" style="margin-top:0">
+            {% if files[kind].exists %}Current file uploaded {{ files[kind].updated }} ·
+                <a href="{{ url_for('competitors_download', kind=kind) }}">download it to edit</a>
+            {% else %}Nothing uploaded yet.{% endif %}
+        </p>
+        <form class="upload-form" method="post" action="{{ url_for('competitors_upload') }}" enctype="multipart/form-data">
+            <input type="hidden" name="kind" value="{{ kind }}">
+            <label>CSV file (up to {{ limit_kb }} KB)
+                <input type="file" name="file" accept=".csv,text/csv" required>
+            </label>
+            <button type="submit" class="btn btn-primary">Upload {{ files[kind].name }}</button>
+        </form>
+    </div>
+    {% endfor %}
+
+    <div class="card">
+        <h2>File format</h2>
+        <h3>competitors.csv</h3>
+        <pre class="code-sample">restaurant,item_name,category,price,date_checked,source_url
+Example Bistro,Chicken 65 Dry,Non Veg Appetizers,14.99,2026-11-10,https://example.com/menu
+Example Bistro,Garlic Naan,Tandoor Breads,4.49,11/10/2026,</pre>
+        <ul>
+            <li><b>price</b>: like 14.99 or $14.99.</li>
+            <li><b>date_checked</b>: 2026-11-10 or 11/10/2026. Prices older than 60 days are marked stale.</li>
+            <li><b>source_url</b>: where you saw it (optional), must start with http:// or https://.</li>
+            <li><b>category</b>: use our category names where you can so the variety table lines up:
+                <span class="muted">{{ categories|join(" · ") }}</span>.</li>
+            <li>Lines starting with <code>#</code> are ignored. Excel: Save As → <i>CSV UTF-8</i>.</li>
+        </ul>
+        <h3>competitor_matches.csv</h3>
+        <pre class="code-sample">restaurant,competitor_item,our_item
+,Chicken 65 Dry,Chicken 65
+,Malai Kofta,-
+Example Bistro,Naan,Plain Naan</pre>
+        <ul>
+            <li><b>restaurant</b>: blank = applies to every restaurant.</li>
+            <li><b>our_item</b>: the exact name from our menu, or <code>-</code> for "not one of our dishes".</li>
+        </ul>
+        <details>
+            <summary>Our menu names ({{ menu|length }})</summary>
+            <p class="muted">{{ menu|map(attribute="name")|join(" · ") }}</p>
+        </details>
+    </div>
+</main>
+</body>
+</html>

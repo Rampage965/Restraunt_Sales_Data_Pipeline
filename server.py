@@ -21,12 +21,13 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
-from flask import Flask, jsonify, request, render_template, redirect, session, url_for
+from flask import Flask, Response, jsonify, request, render_template, redirect, session, url_for
 from werkzeug.security import check_password_hash
 import pos_system as pos  # importing this also loads .env
 import analytics
+import competitors
 
 app = Flask(__name__)
 
@@ -414,6 +415,148 @@ def save_costs():
                     "message": f"Saved {len(updates)} cost{'s' if len(updates) != 1 else ''}."})
 
 
+# --- Competitor comparison ---
+# The owner records competitor prices by hand in competitors.csv and uploads it here.
+# Nothing is ever fetched from competitors' websites. Files live in COMPETITOR_DIR
+# (see competitors.py), not in the database.
+
+@app.template_filter("dollars")
+def dollars_filter(cents):
+    """Jinja filter: integer cents → ``"$1,234.50"``."""
+    return f"${cents / 100:,.2f}"
+
+
+def load_competitor_data():
+    """Read and validate the saved competitor files against the current menu.
+
+    Returns:
+        tuple: ``(rows, overrides, menu, problems)``. ``rows`` is None when nothing has
+        been uploaded. ``problems`` lists errors in the saved files (e.g. an override
+        naming a dish that was since removed from the menu); valid rows still load.
+    """
+    conn = pos.get_db_connection()
+    try:
+        menu = competitors.load_menu(conn)
+    finally:
+        conn.close()
+    problems = []
+    rows = None
+    text = competitors.read_saved("competitors")
+    if text is not None:
+        rows, errors, _ = competitors.parse_competitors_csv(text, date.today())
+        problems += [f"competitors.csv: {e}" for e in errors]
+    overrides = {}
+    text = competitors.read_saved("matches")
+    if text is not None:
+        overrides, errors = competitors.parse_overrides_csv(text, {d["name"] for d in menu})
+        problems += [f"competitor_matches.csv: {e}" for e in errors]
+    return rows, overrides, menu, problems
+
+
+@app.route('/competitors')
+def competitors_page():
+    """``GET /competitors``: compare our prices and menu with competitors'.
+
+    Shows our price vs competitor min/median/max per dish, where we're priced high or
+    low, dishes competitors sell that we don't, menu variety by category, how fresh
+    each restaurant's prices are, and fuzzy matches to double-check. Built by
+    :func:`competitors.build_report`.
+    """
+    rows, overrides, menu, problems = load_competitor_data()
+    report = competitors.build_report(rows, overrides, menu, date.today()) if rows else None
+    return render_template('competitors.html', report=report, problems=problems,
+                           today=date.today(), stale_days=competitors.STALE_DAYS,
+                           band=competitors.PRICE_BAND_PCT)
+
+
+def render_upload_page(**messages):
+    """Render the upload page with current file info plus ``error``/``errors``/``success``/``warnings``."""
+    conn = pos.get_db_connection()
+    try:
+        menu = competitors.load_menu(conn)
+    finally:
+        conn.close()
+    files = {}
+    for kind, name in competitors.FILES.items():
+        path = competitors.file_path(kind)
+        files[kind] = {"name": name, "exists": os.path.exists(path),
+                       "updated": datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M")
+                       if os.path.exists(path) else None}
+    categories = list(dict.fromkeys(d["category"] for d in menu))  # unique, menu order
+    return render_template('competitors_upload.html', files=files, categories=categories,
+                           menu=menu, limit_kb=competitors.MAX_UPLOAD_BYTES // 1024,
+                           **messages)
+
+
+@app.route('/competitors/upload', methods=['GET', 'POST'])
+def competitors_upload():
+    """``GET/POST /competitors/upload``: upload competitors.csv or competitor_matches.csv.
+
+    POST is a multipart form with ``kind`` (``competitors`` or ``matches``) and
+    ``file``. The whole file is validated first; if anything is wrong nothing is
+    saved and every problem is listed (400). On success the file replaces the
+    current one (the old one is kept as ``.prev.csv``). Sample data (restaurant names
+    containing "FAKE") is refused unless ``DEMO_MODE=1``.
+
+    Returns:
+        The page (200), the page with errors (400), or with a size error (413).
+    """
+    if request.method == 'GET':
+        return render_upload_page()
+
+    # Raise the 16 KB app-wide limit for this request only. Must be set before the
+    # form is read.
+    request.max_content_length = competitors.MAX_UPLOAD_BYTES
+    kind = request.form.get("kind", "")
+    upload = request.files.get("file")
+    if kind not in competitors.FILES:
+        return render_upload_page(error="Choose which file you're uploading."), 400
+    if upload is None or not upload.filename:
+        return render_upload_page(error="Choose a CSV file to upload."), 400
+    text, error = competitors.decode_upload(upload.read())
+    if error:
+        return render_upload_page(error=error), 400
+
+    conn = pos.get_db_connection()
+    try:
+        menu = competitors.load_menu(conn)
+    finally:
+        conn.close()
+    warnings = []
+    if kind == "competitors":
+        rows, errors, warnings = competitors.parse_competitors_csv(
+            text, date.today(), {d["category"] for d in menu})
+        fake = sorted({r["restaurant"] for r in rows
+                       if re.search(rf"\b{competitors.FAKE_MARKER}\b", r["restaurant"], re.IGNORECASE)})
+        if fake and not pos.demo_mode():
+            errors.append("This looks like the fake sample file (restaurants: " + ", ".join(fake)
+                          + "). Sample data is only allowed when DEMO_MODE=1.")
+        summary = f"{len(rows)} prices from {len({r['restaurant'] for r in rows})} restaurants"
+    else:
+        overrides, errors = competitors.parse_overrides_csv(text, {d["name"] for d in menu})
+        summary = f"{len(overrides)} match overrides"
+    if errors:
+        return render_upload_page(errors=errors, error="Nothing was saved. Fix these and upload again:"), 400
+
+    competitors.save_upload(kind, text)
+    return render_upload_page(success=f"Saved {competitors.FILES[kind]}: {summary}.", warnings=warnings)
+
+
+@app.route('/competitors/download/<kind>')
+def competitors_download(kind):
+    """``GET /competitors/download/<kind>``: download the current file to edit it.
+
+    ``kind`` is ``competitors`` or ``matches``. 404 if unknown or not uploaded yet.
+    """
+    if kind not in competitors.FILES:
+        return "Unknown file.", 404
+    text = competitors.read_saved(kind)
+    if text is None:
+        return "Nothing uploaded yet.", 404
+    return Response(text, mimetype="text/csv", headers={
+        "Content-Disposition": f'attachment; filename="{competitors.FILES[kind]}"'})
+
+
 # 3. API Endpoint to send menu to JavaScript
 @app.route('/api/menu', methods=['GET'])
 def get_menu():
@@ -621,7 +764,14 @@ def handle_405(e):
 
 @app.errorhandler(413)
 def handle_413(e):
-    """413 handler: request body over the 16 KB limit (``MAX_CONTENT_LENGTH``)."""
+    """413 handler: request body over the limit.
+
+    The limit is 16 KB (``MAX_CONTENT_LENGTH``) except for competitor uploads
+    (:data:`competitors.MAX_UPLOAD_BYTES`); those get the upload page back with a message.
+    """
+    if request.path == "/competitors/upload":
+        limit_kb = competitors.MAX_UPLOAD_BYTES // 1024
+        return render_upload_page(error=f"The file is too large (limit {limit_kb} KB)."), 413
     return error_response("Request body is too large.", 413)
 
 

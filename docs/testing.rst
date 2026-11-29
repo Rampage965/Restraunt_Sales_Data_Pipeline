@@ -52,6 +52,12 @@ File                       Covers
 ``test_site_build.py``     Launch build refuses while blockers remain; draft build works;
                            the menu page and schema.org data match ``menu.json``; images
                            with other extensions are found; hours merging.
+``test_competitors.py``    CSV validation (spreadsheet formats, every bad-row case with line
+                           numbers, limits), name matching (exact, fuzzy, numbers must
+                           agree, overrides), min/median/max and the 10% band edges,
+                           latest-price-only, the 60-day stale boundary, missing dishes,
+                           variety, uploads (all-or-nothing, previous kept, size limit only
+                           on this route, sample refused outside demo mode, safe links).
 ``test_docs.py``           Every route (method + path) is listed in :doc:`http-api`; every
                            module, class and function has a docstring; every module has a
                            library page.

@@ -48,6 +48,12 @@ works under a WSGI server. Real environment variables win over ``.env``. Never c
      - no
      - ``1`` on an HTTPS server: the session cookie is only sent over HTTPS. Leave
        ``0`` for ``http://127.0.0.1`` or you won't stay logged in.
+   * - ``COMPETITOR_DIR``
+     - no
+     - Folder for the competitor CSVs uploaded on the Competitors page, relative to
+       the project folder (absolute paths also work). Default ``data`` (gitignored).
+       Use a different folder for the demo copy, e.g. ``data-demo``, so demo and real
+       competitor data never mix.
    * - ``PORT``
      - no
      - Port for ``python server.py`` (default 5055; macOS uses 5000 for AirPlay).
@@ -57,7 +63,9 @@ works under a WSGI server. Real environment variables win over ``.env``. Never c
      - ``1`` turns on Flask's debugger for local development only. Never on a
        public server: the debugger lets anyone run Python on the machine.
 
-Fixed settings in code (change them in the source if needed):
+Fixed settings in code (change them in the source if needed): the competitor
+thresholds (:data:`competitors.STALE_DAYS`, :data:`competitors.PRICE_BAND_PCT`,
+:data:`competitors.MATCH_THRESHOLD`),
 :data:`server.MAX_LOGIN_FAILURES`, :data:`server.LOCKOUT_SECONDS`, session lifetime
 (12 hours), request body limit (16 KB), and the anomaly thresholds in
 :mod:`analytics` (:data:`analytics.Z_THRESHOLD` and friends).
@@ -81,6 +89,56 @@ Field              Meaning
 ``description``    One line shown on the menu.
 ``in_stock``       ``false`` hides it from the POS and blocks ordering.
 =================  =============================================================
+
+.. _competitor-files:
+
+Competitor files
+----------------
+
+Uploaded on the Competitors page and stored in ``COMPETITOR_DIR``. Both are CSV
+(UTF-8; in Excel use *Save As → CSV UTF-8*). Header names are case-insensitive and
+may use spaces (``Date Checked``). Blank lines and lines starting with ``#`` are
+ignored. Extra columns are ignored. Sample files, clearly marked fake, are in
+``samples/``.
+
+``competitors.csv``: one row per dish per restaurant per check.
+
+=================  =============================================================
+Column             Meaning
+=================  =============================================================
+``restaurant``     Competitor name (≤ 100 characters). Names containing the word
+                   "FAKE" are refused unless ``DEMO_MODE=1``.
+``item_name``      Dish name as they write it (≤ 100).
+``category``       Use our category names where possible so the variety table lines
+                   up; others are accepted with a warning (≤ 60).
+``price``          ``14.99`` or ``$14.99``; 0 to 9999.99, at most 2 decimals.
+``date_checked``   ``2026-11-10`` or ``11/10/2026``; not in the future. Older than
+                   60 days = stale.
+``source_url``     Optional. Where the price was seen; must start with
+                   ``http://`` or ``https://``.
+=================  =============================================================
+
+Keep old checks in the file if you like: only the newest row for each restaurant +
+dish is compared.
+
+``competitor_matches.csv``: optional manual match overrides.
+
+===================  ===========================================================
+Column               Meaning
+===================  ===========================================================
+``restaurant``       Blank = applies to every restaurant; otherwise only that one
+                     (wins over a blank-restaurant row).
+``competitor_item``  The competitor's dish name (case and punctuation don't matter).
+``our_item``         Exact name of our dish, or ``-`` / blank / ``none`` for "not one
+                     of our dishes" (stops a wrong fuzzy match).
+===================  ===========================================================
+
+Example::
+
+    restaurant,competitor_item,our_item
+    ,Chicken 65 Dry,Chicken 65
+    ,Malai Kofta,-
+    Example Bistro,Naan,Plain Naan
 
 ``site/config.json``
 --------------------

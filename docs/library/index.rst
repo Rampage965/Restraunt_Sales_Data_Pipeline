@@ -14,6 +14,7 @@ The app:
    pos_system
    server
    analytics
+   competitors
 
 Scripts (run from the project root as ``python scripts/<name>.py``):
 
