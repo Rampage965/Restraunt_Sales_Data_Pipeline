@@ -14,3 +14,6 @@ venv/
 
 # Database backups (contain sales data)
 backups/
+
+# Built documentation
+docs/_build/

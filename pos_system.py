@@ -1,3 +1,29 @@
+"""Database logic, simulated card payments and the terminal POS.
+
+This is the core of the app. Everything that reads or writes the SQLite database for
+orders goes through here, and it is the only place a full card number ever exists (for
+the length of one function call).
+
+What it does:
+
+* Creates and migrates the schema (:func:`setup_database`): ``menu``, ``orders``,
+  ``order_items`` and the legacy ``transactions`` table.
+* Loads ``menu.json`` into the ``menu`` table (:func:`load_menu_from_json`).
+* Validates, tokenizes and "charges" cards (:func:`process_payment`). Payments are
+  simulated; real payments stay on the restaurant's card terminal.
+* Prices and saves orders (:func:`checkout`), always in integer cents.
+* Runs a small menu-driven POS in the terminal (``python pos_system.py``).
+
+Importing the module loads ``.env`` from the project folder and resolves
+:data:`DB_NAME` from the ``DATABASE`` variable.
+
+Example:
+    >>> import pos_system as pos
+    >>> pos.to_cents(8.99)
+    899
+    >>> pos.luhn_check("4242424242424242")
+    True
+"""
 import sqlite3
 import hashlib
 import hmac
@@ -9,6 +35,9 @@ from getpass import getpass
 
 from dotenv import load_dotenv
 
+#: Absolute path of the project folder (where this file lives).
+#:
+#: :meta hide-value:
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Read .env into os.environ (if the file exists). Real environment variables win over .env,
@@ -16,45 +45,82 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # The path is explicit because a WSGI server's working directory isn't the project folder.
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-# SQLite file. Set DATABASE in .env so the real sales DB stays separate from the demo DB.
-# A relative path is relative to the project folder, not the current directory.
+#: SQLite file. Set DATABASE in .env so the real sales DB stays separate from the demo DB.
+#: A relative path is relative to the project folder, not the current directory.
+#: Tests and the seed script reassign it to point at another file.
+#:
+#: :meta hide-value:
 DB_NAME = os.path.join(BASE_DIR, os.environ.get("DATABASE", "").strip() or "pos_database.db")
 
 
 def demo_mode():
-    """True only when DEMO_MODE=1. Off by default, so a real deployment can't
-    accidentally expose the demo ordering page or accept seed data."""
+    """Report whether the app is running as the public demo copy.
+
+    Demo mode turns on the ordering page and checkout API and allows the seed script.
+    It is off by default, so a real deployment can't accidentally expose the demo
+    ordering page or accept seed data.
+
+    Returns:
+        bool: True only when the ``DEMO_MODE`` environment variable is exactly ``"1"``.
+    """
     return os.environ.get("DEMO_MODE", "").strip() == "1"
 
-# Simulated processor: these test cards are always declined, like Stripe's test numbers.
-# Every other card that passes validation is approved.
+#: Test cards the simulated processor always declines, like Stripe's test numbers.
+#: Every other card that passes validation is approved.
 DECLINED_TEST_CARDS = {"4000000000000002"}
 
 
 # --- Payment errors ---
 # Two exception types so the API can map them to different HTTP status codes.
 class InvalidCardError(ValueError):
-    """Card number is malformed (customer typo). Message is safe to show the user."""
+    """The card number is malformed (for example a typo).
+
+    The message is written for customers and is safe to show them. The API maps it to
+    HTTP 400.
+    """
 
 
 class CardDeclinedError(Exception):
-    """Card is well-formed but the (simulated) processor declined it."""
+    """The card is well-formed but the (simulated) processor declined it.
+
+    The API maps it to HTTP 402 Payment Required. ``4000 0000 0000 0002`` is always
+    declined.
+    """
 
 
 class ItemNotFoundError(LookupError):
-    """Ordered item isn't on the menu."""
+    """An ordered item is not on the menu. The API maps it to HTTP 404."""
 
 
 class ItemOutOfStockError(Exception):
-    """Ordered item is on the menu but out of stock."""
+    """An ordered item is on the menu but marked out of stock. The API maps it to HTTP 409."""
 
 
-# Order sources, stored in orders.source so reports can include/exclude seeded data.
+#: Order sources, stored in orders.source so reports can include/exclude seeded data.
 ORDER_SOURCES = ("web_cart", "web_single", "terminal", "seed", "legacy")
+#: Largest quantity of one item in one order (enforced in code and by a CHECK constraint).
 MAX_QUANTITY = 99
 
 
 def get_db_connection():
+    """Open a connection to the SQLite database at :data:`DB_NAME`.
+
+    Foreign keys are switched on for the connection, because SQLite ignores
+    ``REFERENCES`` and ``ON DELETE CASCADE`` unless asked per connection. The caller must
+    close the connection.
+
+    Returns:
+        sqlite3.Connection: A new connection.
+
+    Example:
+        .. code-block:: python
+
+            conn = get_db_connection()
+            try:
+                n = conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
+            finally:
+                conn.close()
+    """
     conn = sqlite3.connect(DB_NAME)
     # SQLite ignores REFERENCES / ON DELETE CASCADE unless this is turned on per connection.
     conn.execute("PRAGMA foreign_keys = ON")
@@ -62,12 +128,35 @@ def get_db_connection():
 
 
 def to_cents(price):
-    """Dollars (float from menu) -> integer cents. round() avoids 8.99*100 = 898.9999."""
+    """Convert a dollar amount to integer cents.
+
+    Rounds before converting, because ``8.99 * 100`` is ``898.9999...`` in floating point
+    and plain ``int()`` would give 898.
+
+    Args:
+        price (float): Dollars, for example a menu price.
+
+    Returns:
+        int: The amount in cents.
+
+    Example:
+        >>> to_cents(8.99)
+        899
+        >>> to_cents(0.1 + 0.2)
+        30
+    """
     return int(round(price * 100))
 
 
 def setup_database():
-    """Creates the database schema for the POS system."""
+    """Create the schema if needed and run every migration.
+
+    Safe to call on every startup: tables are created with ``IF NOT EXISTS`` and each
+    migration checks whether it is still needed. Creates ``transactions`` (legacy),
+    ``menu``, ``orders`` and ``order_items`` plus their indexes, then runs
+    :func:`_migrate_transactions_table`, :func:`_migrate_legacy_transactions` and
+    :func:`_fix_category_typo`. See :doc:`/data-model` for every column.
+    """
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -141,10 +230,14 @@ def setup_database():
 
 
 def _migrate_legacy_transactions(cursor):
-    """Copies old `transactions` rows into orders/order_items (one order per row), once.
+    """Copy old ``transactions`` rows into ``orders``/``order_items``, once.
 
-    Runs only while no 'legacy' orders exist yet, so restarting the server never
-    duplicates them. Nothing writes to `transactions` any more, so nothing is missed.
+    Each legacy row becomes one order (source ``'legacy'``) with one line. Runs only while
+    no legacy orders exist yet, so restarting the server never duplicates them. Nothing
+    writes to ``transactions`` any more, so nothing is missed.
+
+    Args:
+        cursor (sqlite3.Cursor): Cursor inside the caller's transaction; the caller commits.
     """
     already_done = cursor.execute(
         "SELECT 1 FROM orders WHERE source = 'legacy' LIMIT 1").fetchone()
@@ -172,19 +265,30 @@ def _migrate_legacy_transactions(cursor):
 
 
 def _fix_category_typo(cursor):
-    """Renames the misspelled "Briyani" category in stored rows. Safe to run every startup:
-    once fixed, the WHERE clauses match nothing. order_items keeps its own copy of the
-    category (sales history), so it's fixed there too or reports would show two categories."""
+    """Rename the misspelled "Briyani" category to "Biryani" in stored rows.
+
+    Safe to run every startup: once fixed, the ``WHERE`` clauses match nothing.
+    ``order_items`` keeps its own copy of the category (sales history), so it is fixed
+    there too, or reports would show two categories.
+
+    Args:
+        cursor (sqlite3.Cursor): Cursor inside the caller's transaction; the caller commits.
+    """
     old, new = "Signature Specials (Briyani)", "Signature Specials (Biryani)"
     cursor.execute("UPDATE menu SET category = ? WHERE category = ?", (new, old))
     cursor.execute("UPDATE order_items SET category = ? WHERE category = ?", (new, old))
 
 
 def _migrate_transactions_table(cursor):
-    """Upgrades a database created by the old version of this file.
+    """Upgrade a ``transactions`` table created by the original version of the app.
 
-    CREATE TABLE IF NOT EXISTS does nothing when the table already exists, so an old
-    database would keep the old columns. This checks what columns exist and fixes them.
+    ``CREATE TABLE IF NOT EXISTS`` does nothing when the table already exists, so an old
+    database would keep its old columns. This renames ``hashed_card_token`` to
+    ``card_token`` (erasing the old unkeyed SHA-256 hashes, which could be brute-forced
+    back to card numbers) and adds ``card_last4``.
+
+    Args:
+        cursor (sqlite3.Cursor): Cursor inside the caller's transaction; the caller commits.
     """
     columns = {row[1] for row in cursor.execute("PRAGMA table_info(transactions)")}
 
@@ -200,7 +304,20 @@ def _migrate_transactions_table(cursor):
 
 
 def load_menu_from_json(json_file="menu.json"):
-    """Reads menu.json and populates/updates the menu SQL table."""
+    """Insert or update every item from ``menu.json`` in the ``menu`` table.
+
+    Matching is by item name. Category, price, description and stock always follow the
+    file. The ``cost`` in the file is only a starting value: it fills in a new item or one
+    with no cost yet, and never overwrites a cost already in the database (costs are
+    edited on the Food costs page). Called on every server start.
+
+    Args:
+        json_file (str): Path to the menu file. Defaults to ``"menu.json"`` in the current
+            directory; the server passes an absolute path.
+
+    Note:
+        A missing file prints an error and leaves the table unchanged instead of raising.
+    """
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -240,7 +357,15 @@ def load_menu_from_json(json_file="menu.json"):
 # --- Card handling ---
 
 def get_card_secret():
-    """Returns the HMAC key from the environment, or stops the app with a clear message."""
+    """Return the secret key used to tokenize card numbers.
+
+    Returns:
+        str: The ``CARD_TOKEN_SECRET`` environment variable.
+
+    Raises:
+        RuntimeError: If the secret is missing or shorter than 32 characters. The server
+            calls this at startup so a bad config fails immediately, not on the first order.
+    """
     secret = os.environ.get("CARD_TOKEN_SECRET", "")
     if len(secret) < 32:
         raise RuntimeError(
@@ -252,7 +377,25 @@ def get_card_secret():
 
 
 def normalize_card_number(card_number):
-    """Strips spaces/dashes and checks format. Returns the digits only."""
+    """Validate a card number and return its digits only.
+
+    Spaces and dashes are allowed and removed. The result must be 13 to 19 digits and pass
+    the :term:`Luhn check`.
+
+    Args:
+        card_number (str): The number as typed.
+
+    Returns:
+        str: Digits only.
+
+    Raises:
+        InvalidCardError: If the input isn't a string, has other characters, has the wrong
+            length or fails the Luhn check.
+
+    Example:
+        >>> normalize_card_number("4242 4242-4242 4242")
+        '4242424242424242'
+    """
     if not isinstance(card_number, str):
         raise InvalidCardError("Card number must be text.")
     digits = re.sub(r"[ -]", "", card_number)
@@ -267,10 +410,24 @@ def normalize_card_number(card_number):
 
 
 def luhn_check(digits):
-    """Luhn checksum: the last digit of every real card number is a check digit.
+    """Check the Luhn checksum of a string of digits.
 
-    From the right, double every second digit (subtract 9 if that goes over 9), then add
-    everything up. Valid numbers total a multiple of 10. Catches most single-digit typos.
+    The last digit of every real card number is a check digit. From the right, double
+    every second digit (subtract 9 if that goes over 9), then add everything up. Valid
+    numbers total a multiple of 10. Catches every single-digit typo and most swaps of
+    neighbouring digits. See :term:`Luhn check`.
+
+    Args:
+        digits (str): Digits only (no spaces).
+
+    Returns:
+        bool: True if the checksum is valid.
+
+    Example:
+        >>> luhn_check("4242424242424242")
+        True
+        >>> luhn_check("4242424242424241")
+        False
     """
     total = 0
     for position, char in enumerate(reversed(digits)):
@@ -284,21 +441,43 @@ def luhn_check(digits):
 
 
 def tokenize_card(digits):
-    """HMAC-SHA256 of the card number using the secret key.
+    """Turn a card number into an irreversible token (:term:`HMAC`-SHA256).
 
-    Same card -> same token, so you can still spot repeat customers. But without the
-    key, nobody can go from the token back to the card number, even by trying every
-    possible card. Plain SHA-256 had no key, so anyone could try them all.
+    The same card always gives the same token, so repeat customers and card bursts can
+    still be spotted. Without the secret key nobody can go from a token back to the card
+    number, even by trying every possible card. A plain SHA-256 hash had no key, so anyone
+    could try them all.
+
+    Args:
+        digits (str): Digits only, already validated.
+
+    Returns:
+        str: 64 hexadecimal characters.
+
+    Raises:
+        RuntimeError: If ``CARD_TOKEN_SECRET`` is not set (see :func:`get_card_secret`).
     """
     key = get_card_secret().encode()
     return hmac.new(key, digits.encode(), hashlib.sha256).hexdigest()
 
 
 def process_payment(card_number, amount_cents):
-    """Simulated card charge for amount_cents. Returns {"card_token", "card_last4"} on approval.
+    """Simulate charging a card.
 
-    The raw card number only lives inside this function call. It is never written to
-    the database, a file, or a log.
+    The raw card number only lives inside this function call. It is never written to the
+    database, a file or a log.
+
+    Args:
+        card_number (str): The number as typed.
+        amount_cents (int): Amount to charge. Unused by the simulator, kept so the
+            signature matches a real processor.
+
+    Returns:
+        dict: ``{"card_token": str, "card_last4": str}`` on approval.
+
+    Raises:
+        InvalidCardError: If the number is malformed.
+        CardDeclinedError: If it is a declined test card (``4000 0000 0000 0002``).
     """
     digits = normalize_card_number(card_number)
     if digits in DECLINED_TEST_CARDS:
@@ -309,7 +488,17 @@ def process_payment(card_number, amount_cents):
 # --- Orders ---
 
 def find_menu_item(item_name, cursor=None):
-    """Case-insensitive lookup. Returns a dict with the name as stored in the menu, or None."""
+    """Look up a menu item by name, ignoring case.
+
+    Args:
+        item_name (str): Name to look for.
+        cursor (sqlite3.Cursor, optional): Reuse the caller's cursor. When omitted, the
+            function opens and closes its own connection.
+
+    Returns:
+        dict or None: ``id``, ``name`` (as stored in the menu), ``category``, ``price``
+        (dollars), ``price_cents`` and ``in_stock`` (bool); ``None`` if not on the menu.
+    """
     own_conn = cursor is None
     if own_conn:
         conn = get_db_connection()
@@ -328,12 +517,29 @@ def find_menu_item(item_name, cursor=None):
 
 
 def price_order(requested_items):
-    """Turns [(item_name, quantity), ...] into priced order lines.
+    """Turn requested items into priced order lines.
 
-    Prices always come from the database, never from the caller. The same item listed
-    twice is merged into one line with the quantities added. Raises ItemNotFoundError /
-    ItemOutOfStockError / ValueError (quantity) naming the item at fault.
-    Returns (lines, total_cents).
+    Prices always come from the database, never from the caller, so a client can't send
+    its own price. The same item listed twice is merged into one line with the
+    quantities added.
+
+    Args:
+        requested_items (list[tuple[str, int]]): ``(item_name, quantity)`` pairs.
+
+    Returns:
+        tuple[list[dict], int]: The lines (``menu_item_id``, ``item_name``, ``category``,
+        ``unit_price_cents``, ``quantity``) and the order total in cents.
+
+    Raises:
+        ItemNotFoundError: An item isn't on the menu.
+        ItemOutOfStockError: An item is out of stock.
+        ValueError: A merged quantity is over :data:`MAX_QUANTITY`.
+
+    Example:
+        .. code-block:: python
+
+            lines, total = price_order([("Garlic Naan", 2), ("garlic naan", 1)])
+            # one line: Garlic Naan x 3; total = 3 x its price in cents
     """
     lines = {}  # menu_item_id -> line dict; dicts keep insertion order
     conn = get_db_connection()
@@ -362,10 +568,22 @@ def price_order(requested_items):
 
 
 def insert_order(cursor, lines, total_cents, source, card_token, card_last4, created_at=None):
-    """Writes one order and its lines using the caller's cursor; the caller commits.
+    """Write one order and its lines using the caller's cursor.
 
-    Taking a cursor lets checkout wrap it in one transaction and lets the seed script
-    insert thousands of orders with a single commit. Returns the new order id.
+    The caller commits. Taking a cursor lets :func:`checkout` wrap the insert in one
+    transaction and lets the seed script insert thousands of orders with a single commit.
+
+    Args:
+        cursor (sqlite3.Cursor): Cursor inside the caller's transaction.
+        lines (list[dict]): Lines from :func:`price_order`.
+        total_cents (int): Order total.
+        source (str): One of :data:`ORDER_SOURCES`.
+        card_token (str or None): HMAC token of the card.
+        card_last4 (str or None): Last 4 digits of the card.
+        created_at (str, optional): ``"YYYY-MM-DD HH:MM:SS"``. Defaults to now (local time).
+
+    Returns:
+        int: The new order's id.
     """
     if created_at is None:
         created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -384,10 +602,32 @@ def insert_order(cursor, lines, total_cents, source, card_token, card_last4, cre
 
 
 def checkout(requested_items, card_number, source):
-    """Price -> charge -> save. Shared by /api/checkout, /api/order and the terminal.
+    """Price, charge and save an order. Shared by the web API and the terminal.
 
-    The card is charged once for the whole total. The order and all its lines are
-    saved in one SQLite transaction, so a failure can never leave half an order.
+    Steps: :func:`price_order` → :func:`process_payment` (once, for the whole total) →
+    :func:`insert_order` inside one SQLite transaction, so a failure can never leave half
+    an order. See :doc:`/tutorial/life-of-an-order`.
+
+    Args:
+        requested_items (list[tuple[str, int]]): ``(item_name, quantity)`` pairs.
+        card_number (str): Card number as typed.
+        source (str): One of :data:`ORDER_SOURCES`, for example ``"web_cart"``.
+
+    Returns:
+        dict: ``order_id``, ``total_cents``, ``card_last4`` and ``lines``.
+
+    Raises:
+        ItemNotFoundError: An item isn't on the menu.
+        ItemOutOfStockError: An item is out of stock.
+        ValueError: A quantity is over the limit.
+        InvalidCardError: The card number is malformed.
+        CardDeclinedError: The card was declined.
+
+    Example:
+        .. code-block:: python
+
+            result = checkout([("Masala Dosa", 1)], "4242 4242 4242 4242", "web_cart")
+            result["card_last4"]   # '4242'
     """
     lines, total_cents = price_order(requested_items)
     payment = process_payment(card_number, total_cents)
@@ -405,7 +645,7 @@ def checkout(requested_items, card_number, source):
 
 
 def display_menu():
-    """Displays all available menu items categorized neatly."""
+    """Print the in-stock menu, grouped by category (terminal POS)."""
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -431,7 +671,11 @@ def display_menu():
 
 
 def process_live_order():
-    """Allows user to search/input an order manually in terminal."""
+    """Take one order interactively in the terminal (terminal POS).
+
+    Asks for an item, a quantity and a card number (hidden with ``getpass``), then calls
+    :func:`checkout` with source ``"terminal"`` and prints the result or the error.
+    """
     display_menu()
 
     item_name = input("Enter the exact item name to order: ").strip()
@@ -469,9 +713,20 @@ def process_live_order():
 
 
 def _day_bounds(day):
-    """'2026-11-28' -> ('2026-11-28 00:00:00', '2026-11-29 00:00:00').
+    """Return the start and end timestamps of one calendar day.
 
-    A range on created_at (rather than a function on it) lets SQLite use the index.
+    Querying ``created_at >= start AND created_at < end`` (rather than applying a function
+    to ``created_at``) lets SQLite use the index.
+
+    Args:
+        day (str): ``"YYYY-MM-DD"``.
+
+    Returns:
+        tuple[str, str]: Midnight of ``day`` and midnight of the next day.
+
+    Example:
+        >>> _day_bounds("2026-11-28")
+        ('2026-11-28 00:00:00', '2026-11-29 00:00:00')
     """
     start = datetime.strptime(day, "%Y-%m-%d")
     end = start + timedelta(days=1)
@@ -479,7 +734,11 @@ def _day_bounds(day):
 
 
 def generate_financial_summary(day=None):
-    """Sales analytics for one day (default: today), read from orders/order_items."""
+    """Print one day's orders, revenue, average order value and category breakdown.
+
+    Args:
+        day (str, optional): ``"YYYY-MM-DD"``. Defaults to today.
+    """
     day = day or datetime.now().strftime("%Y-%m-%d")
     start, end = _day_bounds(day)
     conn = get_db_connection()
@@ -517,11 +776,14 @@ def generate_financial_summary(day=None):
 
 # --- END OF DAY ARCHIVE ---
 def close_out_day(day=None):
-    """Writes one day's orders (default: today) to a dated JSON file.
+    """Archive one day's orders to ``daily_ledger_YYYY-MM-DD.json``.
 
-    Orders are NOT deleted: they stay in the database as history for analytics.
-    Running it twice on the same day rewrites the file with the full day so far.
-    Phase 4 replaces this with a proper ETL close-out.
+    Orders are not deleted: they stay in the database as history for analytics. Running
+    it twice on the same day rewrites the file with the full day so far. The file holds
+    card tokens and last 4 digits only, never full numbers; it is gitignored.
+
+    Args:
+        day (str, optional): ``"YYYY-MM-DD"``. Defaults to today.
     """
     day = day or datetime.now().strftime("%Y-%m-%d")
     start, end = _day_bounds(day)
@@ -574,6 +836,11 @@ def close_out_day(day=None):
 
 # --- INTERACTIVE TERMINAL LOOP ---
 def main():
+    """Run the interactive terminal POS (``python pos_system.py``).
+
+    Checks the card secret, sets up the database, loads ``menu.json`` and shows a menu:
+    view menu, place order, today's summary, close out day, exit.
+    """
     get_card_secret()  # fail at startup, not halfway through the first order
     setup_database()
     load_menu_from_json("menu.json")

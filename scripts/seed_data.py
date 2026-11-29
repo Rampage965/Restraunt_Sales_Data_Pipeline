@@ -1,29 +1,33 @@
 """Fills the database with ~90 days of realistic fake orders for the analytics pipeline.
 
-Usage (from the project root):
+Used for the public demo copy and for trying the dashboard locally. It refuses to run
+unless ``DEMO_MODE=1``, so fake orders can never reach the real sales database.
+
+Usage (from the project root)::
+
     python scripts/seed_data.py                      # 90 days ending yesterday, seed 42
     python scripts/seed_data.py --days 30 --orders-per-day 40 --seed 7
     python scripts/seed_data.py --reset              # replace earlier seed data
 
-Every row it writes has orders.source = 'seed', so real sales are never touched and
---reset deletes only seed rows. The same --seed always produces the same orders
-(card tokens depend on CARD_TOKEN_SECRET, so those change if the secret does).
+Every row it writes has ``orders.source = 'seed'``, so real sales are never touched and
+``--reset`` deletes only seed rows. The same ``--seed`` always produces the same orders
+(card tokens depend on ``CARD_TOKEN_SECRET``, so those change if the secret does).
+Seeded days end yesterday, so today's summary / close-out show only real orders.
 
-Seeded days end YESTERDAY, so today's summary / close-out show only real orders.
+The data has lunch (12-13) and dinner (18-20) rushes, weekend spikes, a slow Monday,
+weighted item popularity and four deliberate anomalies for the detector and the tests.
+Grep for "ANOMALY" to find the code that creates each one. Day positions are fractions
+of the range; with the default 90 days they are day indexes 25, 45, 59 and 74
+(0 = first seeded day)::
 
-=== DELIBERATE ANOMALIES (for Phase 3 detection and Phase 6 tests) ===
-Grep for "ANOMALY" to find the code that creates each one. Day positions scale with
---days (fractions of the range); with the default 90 days they are day indexes
-25, 45, 59 and 74 (0 = first seeded day).
-  ANOMALY 1  HUGE ORDER       one order with 32 distinct menu items (normal max: 5),
-                              at 19:30 on the day at 50% of the range.
-  ANOMALY 2  3 AM BIG TOTAL   one order at 03:12 (restaurant hours are 11:00-22:59)
-                              totalling $1,009.50 (far above any normal order),
-                              on the day at 66% of the range.
-  ANOMALY 3  NEAR-ZERO DAY    the day at 28% of the range has exactly 1 order.
-  ANOMALY 4  CARD BURST       card ending 1111 is used for 12 orders between 18:00 and
-                              18:55 on the day at 83% of the range. It is never used
-                              anywhere else.
+    ANOMALY 1  HUGE ORDER       one order with 32 distinct menu items (normal max: 5),
+                                at 19:30 on the day at 50% of the range.
+    ANOMALY 2  3 AM BIG TOTAL   one order at 03:12 (restaurant hours are 11:00-22:59)
+                                totalling $1,009.50, on the day at 66% of the range.
+    ANOMALY 3  NEAR-ZERO DAY    the day at 28% of the range has exactly 1 order.
+    ANOMALY 4  CARD BURST       card ending 1111 is used for 12 orders between 18:00
+                                and 18:55 on the day at 83% of the range, and never
+                                anywhere else.
 """
 import argparse
 import os
@@ -38,8 +42,8 @@ sys.path.insert(0, ROOT)
 import pos_system as pos  # noqa: E402  (also loads .env)
 
 # --- Item popularity --------------------------------------------------------------
-# Relative weights: an item with weight 10 is picked ~10x as often as weight 1.
-# Items not listed get the default for their category below.
+#: Relative popularity. An item with weight 10 is picked ~10x as often as weight 1.
+#: Items not listed get the default for their category below.
 ITEM_WEIGHTS = {
     "Butter Chicken": 12,
     "Hyderabadi Chicken Dum Biryani": 12,
@@ -70,7 +74,8 @@ CATEGORY_DEFAULT_WEIGHT = {
 }
 
 # --- Time patterns ----------------------------------------------------------------
-# Open 11:00-22:59. Lunch rush 12-13, dinner rush 18-20.
+#: Relative order volume per hour of day (24h). Open from 11 AM until 11 PM, with a
+#: lunch rush from 12 to 2 PM and a dinner rush from 6 to 9 PM.
 HOUR_WEIGHTS = {11: 4, 12: 10, 13: 9, 14: 4, 15: 2, 16: 2, 17: 5,
                 18: 10, 19: 12, 20: 9, 21: 4, 22: 2}
 # Monday=0 ... Sunday=6. Weekends spike, Monday is slow.
@@ -80,19 +85,39 @@ WEEKDAY_MULTIPLIER = {0: 0.75, 1: 0.9, 2: 0.9, 3: 1.0, 4: 1.3, 5: 1.6, 6: 1.4}
 LINES_PER_ORDER = [1, 2, 3, 4, 5]
 LINES_WEIGHTS = [25, 35, 22, 12, 6]
 
-CUSTOMER_COUNT = 200
+CUSTOMER_COUNT = 200  #: Number of distinct fake customer cards.
 BURST_CARD = "4111111111111111"  # ANOMALY 4: ends in 1111; excluded from the normal pool
 
 
 def luhn_check_digit(partial):
-    """The digit that makes partial + digit pass the Luhn check."""
+    """Return the digit that makes ``partial + digit`` pass the :term:`Luhn check`.
+
+    Args:
+        partial (str): All digits of a card number except the last.
+
+    Returns:
+        str: One digit.
+
+    Example:
+        >>> luhn_check_digit("424242424242424")
+        '2'
+    """
     for d in "0123456789":
         if pos.luhn_check(partial + d):
             return d
 
 
 def make_customer_cards(rng):
-    """CUSTOMER_COUNT valid, approved test card numbers (never the burst or declined card)."""
+    """Generate :data:`CUSTOMER_COUNT` distinct valid test card numbers.
+
+    Never returns the burst card or a declined test card.
+
+    Args:
+        rng (random.Random): Seeded random generator.
+
+    Returns:
+        list[str]: Sorted card numbers (sorted so the output is deterministic).
+    """
     cards = set()
     while len(cards) < CUSTOMER_COUNT:
         partial = "4" + "".join(rng.choice("0123456789") for _ in range(14))
@@ -103,6 +128,19 @@ def make_customer_cards(rng):
 
 
 def load_menu(cursor):
+    """Read in-stock menu items and their popularity weights.
+
+    Args:
+        cursor (sqlite3.Cursor): Open cursor.
+
+    Returns:
+        tuple[list[dict], list[float]]: Menu items shaped like order lines (without
+        quantity) and one weight per item, from :data:`ITEM_WEIGHTS` or the category default.
+
+    Raises:
+        SystemExit: If :data:`ITEM_WEIGHTS` names an item that isn't on the menu (so a
+            renamed dish isn't silently ignored).
+    """
     rows = cursor.execute(
         "SELECT id, name, category, price FROM menu WHERE in_stock = 1 ORDER BY id").fetchall()
     menu = [{"menu_item_id": r[0], "item_name": r[1], "category": r[2],
@@ -118,7 +156,15 @@ def load_menu(cursor):
 
 
 def build_lines(picks):
-    """[(menu_item, quantity), ...] -> merged order lines + total cents."""
+    """Merge ``(menu_item, quantity)`` picks into order lines and total them.
+
+    Args:
+        picks (list[tuple[dict, int]]): Items from :func:`load_menu` with quantities.
+
+    Returns:
+        tuple[list[dict], int]: Lines (as :func:`pos_system.insert_order` expects) and the
+        total in cents.
+    """
     lines = {}
     for item, qty in picks:
         line = lines.setdefault(item["menu_item_id"], {**item, "quantity": 0})
@@ -128,6 +174,16 @@ def build_lines(picks):
 
 
 def random_normal_order(rng, menu, weights):
+    """Build one ordinary order: 1-5 weighted items, breads usually in 2s.
+
+    Args:
+        rng (random.Random): Seeded random generator.
+        menu (list[dict]): From :func:`load_menu`.
+        weights (list[float]): From :func:`load_menu`.
+
+    Returns:
+        tuple[list[dict], int]: Lines and total cents, from :func:`build_lines`.
+    """
     n_lines = rng.choices(LINES_PER_ORDER, LINES_WEIGHTS)[0]
     picks = []
     for item in rng.choices(menu, weights, k=n_lines):
@@ -141,15 +197,31 @@ def random_normal_order(rng, menu, weights):
 
 
 def random_time(rng, day):
+    """Pick a time on ``day`` following the lunch/dinner rush pattern in :data:`HOUR_WEIGHTS`.
+
+    Args:
+        rng (random.Random): Seeded random generator.
+        day (datetime.datetime): Midnight of the day.
+
+    Returns:
+        datetime.datetime: The order time.
+    """
     hour = rng.choices(list(HOUR_WEIGHTS), list(HOUR_WEIGHTS.values()))[0]
     return day.replace(hour=hour, minute=rng.randrange(60), second=rng.randrange(60))
 
 
 def fmt(dt):
+    """Format a datetime the way the database stores it: ``"YYYY-MM-DD HH:MM:SS"``."""
     return dt.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def main():
+    """Parse the command line, generate the orders and insert them in one transaction.
+
+    Exits with an error if ``DEMO_MODE`` isn't 1, if ``--days`` is under 7, or if seed
+    orders already exist and ``--reset`` wasn't given. Prints row counts and the anomaly
+    dates at the end.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--days", type=int, default=90, help="days of history (default 90)")
     parser.add_argument("--orders-per-day", type=int, default=60,
@@ -204,6 +276,7 @@ def main():
     orders = []  # (created_at, lines, total_cents, token, last4)
 
     def add(created_at, lines_total, card=None):
+        """Queue one order for insertion; a random customer card is used unless ``card`` is given."""
         token, last4 = card or rng.choice(customers)
         orders.append((fmt(created_at), lines_total[0], lines_total[1], token, last4))
 

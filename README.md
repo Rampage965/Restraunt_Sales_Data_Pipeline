@@ -77,13 +77,22 @@ Test cards (demo checkout): `4242 4242 4242 4242` approves, `4000 0000 0000 0002
 
 Every route except `/login` requires the owner login. API errors return JSON with proper status codes.
 
+## Developer docs
+
+Full developer documentation (Sphinx, styled like docs.python.org) lives in `docs/`: overview, tutorials, a reference page per module, the HTTP API, data model, configuration, security, glossary and changelog.
+
+```bash
+python -m sphinx -W --keep-going -b html docs docs/_build/html
+open docs/_build/html/index.html
+```
+
 ## Tests + CI
 
 ```bash
 python -m pytest
 ```
 
-The tests cover checkout validation, a check that full card numbers are never stored, analytics math on known data, login protection on every page, cost-editor validation (and that edited costs survive a restart), DB backups, and the site build. They use throwaway secrets and a temp DB, so no `.env` is needed and real data is never touched. GitHub Actions (`.github/workflows/tests.yml`) runs them on every push and pull request.
+The tests cover checkout validation, a check that full card numbers are never stored, analytics math on known data, login protection on every page, cost-editor validation (and that edited costs survive a restart), DB backups, and the site build. They use throwaway secrets and a temp DB, so no `.env` is needed and real data is never touched. GitHub Actions (`.github/workflows/tests.yml`) runs them on every push and pull request, and also builds the docs with warnings as errors.
 
 ## Deploy: public website (Netlify)
 

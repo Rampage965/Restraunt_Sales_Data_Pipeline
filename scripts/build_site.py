@@ -1,13 +1,19 @@
-"""Build the public restaurant website into site/public/.
+"""Build the public restaurant website into ``site/public/``.
 
-Reads site/config.json (all owner-editable values) and menu.json (the same menu
-the POS uses), renders the Jinja2 templates in site/templates/, and copies
-site/assets/. Output is plain static HTML that can be hosted anywhere
-(Netlify / GitHub Pages).
+Reads ``site/config.json`` (all owner-editable values) and ``menu.json`` (the same menu
+the POS uses), renders the Jinja2 templates in ``site/templates/`` and copies
+``site/assets/``. Output is plain static HTML that can be hosted anywhere (Netlify,
+GitHub Pages). Also writes ``sitemap.xml``, ``robots.txt`` and schema.org Restaurant
+markup for search engines.
 
-Usage:  python scripts/build_site.py           # launch build: fails if placeholders remain
-        python scripts/build_site.py --draft   # preview build: allowed with placeholders,
-                                               # marked noindex so Google ignores it
+A launch build refuses to run while placeholder text, missing photos or unchecked
+``launch_checks`` remain, so a half-finished site can't go live by accident.
+
+Usage::
+
+    python scripts/build_site.py           # launch build: fails if placeholders remain
+    python scripts/build_site.py --draft   # preview build: allowed with placeholders,
+                                           # marked noindex so Google ignores it
 """
 import argparse
 import json
@@ -37,7 +43,20 @@ PAGES = [
 
 
 def fmt_time(hhmm):
-    """'17:30' -> '5:30 PM', '12:00' -> '12 PM'."""
+    """Format a 24-hour ``"HH:MM"`` time for people.
+
+    Args:
+        hhmm (str): For example ``"17:30"``.
+
+    Returns:
+        str: 12-hour time, minutes omitted on the hour.
+
+    Example:
+        >>> fmt_time("17:30")
+        '5:30 PM'
+        >>> fmt_time("12:00")
+        '12 PM'
+    """
     h, m = map(int, hhmm.split(":"))
     suffix = "AM" if h < 12 or h == 24 else "PM"
     h12 = h % 12 or 12
@@ -45,13 +64,32 @@ def fmt_time(hhmm):
 
 
 def to_min(hhmm):
+    """Convert ``"HH:MM"`` to minutes after midnight.
+
+    Example:
+        >>> to_min("11:30")
+        690
+    """
     h, m = map(int, hhmm.split(":"))
     return h * 60 + m
 
 
 def merged_ranges(*schedules_for_day):
-    """Union of several [[open, close], ...] lists for one day, e.g. dine-in + takeout,
-    so Google sees the restaurant as open whenever either is available."""
+    """Union of several ``[[open, close], ...]`` lists for one day.
+
+    Used for dine-in + takeout hours, so Google sees the restaurant as open whenever
+    either is available.
+
+    Args:
+        *schedules_for_day (list[list[str]]): Time ranges, each ``[open, close]``.
+
+    Returns:
+        list[list[str]]: Sorted, non-overlapping ranges.
+
+    Example:
+        >>> merged_ranges([["11:30", "22:00"]], [["11:00", "22:00"]])
+        [['11:00', '22:00']]
+    """
     spans = sorted((to_min(s), to_min(e), s, e) for ranges in schedules_for_day for s, e in ranges)
     out = []
     for s_min, e_min, s, e in spans:
@@ -64,7 +102,14 @@ def merged_ranges(*schedules_for_day):
 
 
 def takeout_note(cfg):
-    """'Takeout from 11 AM, Tue–Fri' for days where takeout opens before dine-in."""
+    """Describe days where takeout opens before dine-in, grouping consecutive days.
+
+    Args:
+        cfg (dict): Site config (``hours`` and optional ``takeout_hours``).
+
+    Returns:
+        str: For example ``"Takeout from 11 AM, Tue–Fri"``, or ``""``.
+    """
     early = []  # (day index, takeout start)
     for i, k in enumerate(DAY_KEYS):
         take, dine = cfg.get("takeout_hours", {}).get(k, []), cfg["hours"][k]
@@ -86,9 +131,20 @@ IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
 
 
 def resolve_image(rel, fallback, missing):
-    """Return the image path to use. `rel` is the filename from config.json; any
-    extension works (hero.png is found for hero.jpg). If no file exists yet, use the
-    placeholder and record `rel` as missing so it shows up as a launch blocker."""
+    """Return the image path to use for a photo named in ``config.json``.
+
+    Any extension works (``hero.png`` is found for ``hero.jpg``). If no file exists yet,
+    the placeholder is used and ``rel`` is recorded as missing, so it shows up as a launch
+    blocker.
+
+    Args:
+        rel (str): Path from ``config.json``, relative to ``site/assets/``.
+        fallback (str): Placeholder image path.
+        missing (list[str]): Collects missing-image messages (modified in place).
+
+    Returns:
+        str: Path relative to ``site/assets/``.
+    """
     path = SITE / "assets" / rel
     if path.exists():
         return rel
@@ -101,7 +157,12 @@ def resolve_image(rel, fallback, missing):
 
 
 def load_menu():
-    """Group menu.json items by category, keeping the file's category order."""
+    """Group ``menu.json`` items by category, keeping the file's category order.
+
+    Returns:
+        list[dict]: One dict per category: ``name``, ``slug``, ``veg`` (category name
+        starts with "Veg") and ``dishes``.
+    """
     items = json.loads((ROOT / "menu.json").read_text())
     groups = {}
     for item in items:
@@ -119,11 +180,28 @@ def load_menu():
 
 
 def slugify(text):
+    """Make a URL/anchor-safe slug.
+
+    Example:
+        >>> slugify("Signature Specials (Biryani)")
+        'signature-specials-biryani'
+    """
     return "".join(c if c.isalnum() else "-" for c in text.lower()).strip("-").replace("--", "-")
 
 
 def find_placeholders(value, path=""):
-    """List config keys whose value still looks like a placeholder."""
+    """List config keys whose value still looks like a placeholder.
+
+    Looks for "placeholder", "example.com" and 555-01xx phone numbers. Keys starting with
+    ``_`` (help text) are skipped.
+
+    Args:
+        value: Config value (dict, list or str), searched recursively.
+        path (str): Key path so far, used in the result.
+
+    Returns:
+        list[str]: Dotted key paths, e.g. ``["site_url", "story[0]"]``.
+    """
     found = []
     if isinstance(value, dict):
         for k, v in value.items():
@@ -140,7 +218,14 @@ def find_placeholders(value, path=""):
 
 
 def launch_blockers(cfg):
-    """Placeholder values plus any launch_checks item not yet set to true."""
+    """Everything that must be fixed before a launch build.
+
+    Args:
+        cfg (dict): Site config.
+
+    Returns:
+        list[str]: Placeholder keys plus every ``launch_checks`` item not set to true.
+    """
     checks = cfg.get("launch_checks", {})
     return (find_placeholders({k: v for k, v in cfg.items() if k != "launch_checks"})
             + [f"launch_checks.{k}" for k, done in checks.items() if done is not True])
@@ -148,11 +233,28 @@ def launch_blockers(cfg):
 
 def json_ld(obj):
     # Escape "</" so text can never close the surrounding <script> tag.
+    """Serialize to JSON for a ``<script>`` tag.
+
+    ``"</"`` is escaped so text can never close the surrounding ``<script>`` tag.
+
+    Example:
+        >>> "</" in json_ld({"a": "</script>"})
+        False
+    """
     return json.dumps(obj, indent=2, ensure_ascii=False).replace("</", "<\\/")
 
 
 def restaurant_schema(cfg, img, menu=None):
-    """schema.org Restaurant markup (Google rich results)."""
+    """Build schema.org ``Restaurant`` markup (JSON-LD) for Google rich results.
+
+    Args:
+        cfg (dict): Site config.
+        img (dict): Resolved image paths (``hero``, ``logo``).
+        menu (list[dict], optional): From :func:`load_menu`; adds ``hasMenu`` (menu page only).
+
+    Returns:
+        str: JSON-LD text from :func:`json_ld`.
+    """
     a = cfg["address"]
     base = cfg["site_url"].rstrip("/")
     data = {
@@ -215,6 +317,16 @@ def restaurant_schema(cfg, img, menu=None):
 
 
 def main(argv=None):
+    """Build the site.
+
+    Args:
+        argv (list[str], optional): Command-line arguments; None reads ``sys.argv``. Tests
+            pass ``["--draft"]``.
+
+    Raises:
+        SystemExit: If a featured dish isn't in ``menu.json``, or (launch build only) if
+            any launch blocker remains.
+    """
     parser = argparse.ArgumentParser(description="Build the public website into site/public/.")
     parser.add_argument("--draft", action="store_true",
                         help="build even with placeholders; pages are marked noindex")

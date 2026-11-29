@@ -1,0 +1,17 @@
+{#- python-docs-theme is built for docs.python.org: its header links to python.org and
+    its footer states the PSF license and asks for donations. Replace both with this
+    project's name, logo and a plain footer. -#}
+{% extends "!layout.html" %}
+
+{% block rootrellink %}
+  <li class="root-icon"><img src="{{ pathto('_static/logo.svg', 1) }}" alt="" style="vertical-align: middle; margin-top: -1px; height: 18px"></li>
+  <li><a href="{{ pathto(root_doc) }}">{{ shorttitle }} {{ release }}</a>{{ reldelim1 }}</li>
+{% endblock %}
+
+{% block footer %}
+  <div class="footer">
+    &copy; Copyright {{ copyright|e }}.
+    <br><br>
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> {{ sphinx_version|e }} and python-docs-theme.
+  </div>
+{% endblock %}

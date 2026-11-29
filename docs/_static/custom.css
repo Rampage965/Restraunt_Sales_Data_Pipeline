@@ -1,0 +1,2 @@
+/* Small tweaks on top of python-docs-theme. */
+table.docutils td, table.docutils th { vertical-align: top; }

@@ -1,14 +1,25 @@
-"""Sales analytics on the orders / order_items tables, using pandas.
+"""Sales analytics on the ``orders`` / ``order_items`` tables, using pandas.
 
-Two layers:
-  * Loaders (load_orders, load_order_items) are the only functions that touch SQLite.
-  * Everything else is a pure function: DataFrame in, DataFrame/number out. Tests can
-    build small DataFrames by hand and check the math without a database.
+Feeds the owner's sales dashboard (``/orders``). Two layers:
 
-Money comes out of SQLite as integer cents. Analytics functions work in cents too and
-only the output columns ending in "_dollars" are converted, so sums never drift.
+* **Loaders** (:func:`load_orders`, :func:`load_order_items`) are the only functions
+  that touch SQLite.
+* **Everything else is a pure function**: DataFrame in, DataFrame or number out. Tests
+  build small DataFrames by hand and check the math without a database.
 
-Charts (render_charts) are drawn server-side with Matplotlib and returned as base64 PNGs.
+Money comes out of SQLite as integer :term:`cents`. Analytics functions work in cents
+too, and only output columns ending in ``_dollars`` are converted, so sums never drift.
+
+Charts are drawn on the server with Matplotlib and returned as base64 PNGs (no
+JavaScript chart library). :func:`build_report` runs everything for one date range.
+
+Example:
+    .. code-block:: python
+
+        import analytics, pos_system as pos
+        conn = pos.get_db_connection()
+        report = analytics.build_report(conn, "2026-11-01", "2026-11-30")
+        report["summary"]["revenue_dollars"]
 """
 import base64
 import io
@@ -25,20 +36,33 @@ import pandas as pd
 import pos_system as pos
 
 # Restaurant opening hours (24h clock, end exclusive). Orders outside are flagged.
-OPEN_HOUR, CLOSE_HOUR = 11, 23
+OPEN_HOUR, CLOSE_HOUR = 11, 23  #: Opening hours for the off_hours rule (24h clock, close exclusive).
 
 # Anomaly thresholds. Kept as constants so the page and tests can show/override them.
-Z_THRESHOLD = 3.0            # |z| on order total above this is unusual
-MAX_NORMAL_LINES = 10        # more distinct items than this in one order is unusual
-BURST_ORDERS = 5             # this many orders on one card...
-BURST_WINDOW = "60min"       # ...within this window is a possible fraud/test burst
-LOW_DAY_FRACTION = 0.25      # a day with fewer orders than 25% of the median day
+Z_THRESHOLD = 3.0  #: a z-score on log(order total) above this is unusual
+MAX_NORMAL_LINES = 10  #: more distinct items than this in one order is unusual
+BURST_ORDERS = 5  #: this many orders on one card...
+BURST_WINDOW = "60min"  #: ...within this window is a possible fraud/test burst
+LOW_DAY_FRACTION = 0.25  #: a day with fewer orders than 25% of the median day
 
 
 # ---------------------------------------------------------------- loaders (I/O)
 
 def _date_filter(start, end, column="o.created_at"):
-    """SQL WHERE fragment + params for an inclusive YYYY-MM-DD date range (either optional)."""
+    """Build a SQL ``WHERE`` fragment for an inclusive date range.
+
+    Args:
+        start (str or None): First day, ``"YYYY-MM-DD"``, or None for no lower bound.
+        end (str or None): Last day (inclusive), or None for no upper bound.
+        column (str): Timestamp column to filter.
+
+    Returns:
+        tuple[str, list[str]]: The fragment (empty if no bounds) and its parameters.
+
+    Example:
+        >>> _date_filter("2026-11-01", "2026-11-30")
+        (' WHERE o.created_at >= ? AND o.created_at < ?', ['2026-11-01 00:00:00', '2026-12-01 00:00:00'])
+    """
     clauses, params = [], []
     if start:
         clauses.append(f"{column} >= ?")
@@ -52,8 +76,18 @@ def _date_filter(start, end, column="o.created_at"):
 
 
 def load_orders(conn, start=None, end=None):
-    """One row per order: order_id, created_at (datetime), source, total_cents, card_last4,
-    card_token, line_count (distinct items in the order)."""
+    """Load one row per order in the date range.
+
+    Args:
+        conn (sqlite3.Connection): Open database connection.
+        start (str, optional): First day, ``"YYYY-MM-DD"``.
+        end (str, optional): Last day, inclusive.
+
+    Returns:
+        pandas.DataFrame: Columns ``order_id``, ``created_at`` (datetime), ``source``,
+        ``total_cents``, ``card_last4``, ``card_token`` and ``line_count`` (distinct items
+        in the order), sorted by time.
+    """
     where, params = _date_filter(start, end)
     df = pd.read_sql_query(f'''
         SELECT o.id AS order_id, o.created_at, o.source, o.total_cents,
@@ -67,11 +101,20 @@ def load_orders(conn, start=None, end=None):
 
 
 def load_order_items(conn, start=None, end=None):
-    """One row per order line, with unit_cost_cents from the CURRENT menu cost.
+    """Load one row per order line, with the item's current food cost.
 
-    Costs aren't snapshotted at sale time, so margin uses today's cost. Lines whose item
-    is no longer on the menu (or has no cost) get NaN cost and are left out of margins.
-    The join falls back to item name for legacy rows that have no menu_item_id.
+    Costs aren't snapshotted at sale time, so margins use today's cost. Lines whose item
+    is no longer on the menu (or has no cost) get a NaN cost and are left out of margins.
+    Legacy rows with no ``menu_item_id`` are matched to the menu by name.
+
+    Args:
+        conn (sqlite3.Connection): Open database connection.
+        start (str, optional): First day, ``"YYYY-MM-DD"``.
+        end (str, optional): Last day, inclusive.
+
+    Returns:
+        pandas.DataFrame: Columns ``order_id``, ``created_at``, ``item_name``,
+        ``category``, ``unit_price_cents``, ``quantity`` and ``unit_cost_cents``.
     """
     where, params = _date_filter(start, end)
     df = pd.read_sql_query(f'''
@@ -91,19 +134,41 @@ def load_order_items(conn, start=None, end=None):
 # ---------------------------------------------------------------- pure functions
 
 def _dollars(cents):
+    """Convert cents to dollars. Works on numbers and pandas Series.
+
+    Example:
+        >>> _dollars(1250)
+        12.5
+    """
     return cents / 100
 
 
 def average_order_value(orders):
-    """Mean order total in dollars (0.0 when there are no orders)."""
+    """Mean order total (:term:`AOV`).
+
+    Args:
+        orders (pandas.DataFrame): From :func:`load_orders` (needs ``total_cents``).
+
+    Returns:
+        float: Dollars rounded to cents; 0.0 when there are no orders.
+    """
     if orders.empty:
         return 0.0
     return round(_dollars(orders["total_cents"].mean()), 2)
 
 
 def daily_revenue(orders):
-    """One row per calendar day in the range, days with no sales included as 0.
-    Columns: date, orders, revenue_dollars."""
+    """Orders and revenue per calendar day.
+
+    Every day between the first and last order is included, with 0 for days without
+    sales, so gaps show up on the chart.
+
+    Args:
+        orders (pandas.DataFrame): From :func:`load_orders`.
+
+    Returns:
+        pandas.DataFrame: Columns ``date``, ``orders``, ``revenue_dollars``.
+    """
     if orders.empty:
         return pd.DataFrame(columns=["date", "orders", "revenue_dollars"])
     daily = (orders.set_index("created_at")
@@ -115,8 +180,16 @@ def daily_revenue(orders):
 
 
 def weekly_revenue(orders):
-    """Weeks starting Monday. Columns: week_start, orders, revenue_dollars.
-    The first and last weeks may be partial if the range doesn't align to Mondays."""
+    """Orders and revenue per week, weeks starting Monday.
+
+    The first and last weeks may be partial if the range doesn't start or end on a Monday.
+
+    Args:
+        orders (pandas.DataFrame): From :func:`load_orders`.
+
+    Returns:
+        pandas.DataFrame: Columns ``week_start`` (a Monday), ``orders``, ``revenue_dollars``.
+    """
     if orders.empty:
         return pd.DataFrame(columns=["week_start", "orders", "revenue_dollars"])
     # Bins are [Monday, next Monday): closed="left" and label="left" name each by its Monday
@@ -130,7 +203,19 @@ def weekly_revenue(orders):
 
 
 def _performance(items, keys):
-    """Shared by item/category performance: units, revenue, cost, margin per group."""
+    """Units, revenue, cost and gross margin per group. Shared by item and category tables.
+
+    Margin only counts lines with a known cost, so a missing cost doesn't look like a
+    100% margin.
+
+    Args:
+        items (pandas.DataFrame): From :func:`load_order_items`.
+        keys (list[str]): Columns to group by.
+
+    Returns:
+        pandas.DataFrame: ``keys`` plus ``units``, ``revenue_dollars``, ``cost_dollars``,
+        ``gross_margin_dollars`` and ``margin_pct``, highest revenue first.
+    """
     columns = keys + ["units", "revenue_dollars", "cost_dollars",
                       "gross_margin_dollars", "margin_pct"]
     if items.empty:
@@ -156,17 +241,39 @@ def _performance(items, keys):
 
 
 def item_performance(items):
-    """Per menu item: category, units, revenue, cost, gross margin ($ and %), by revenue desc."""
+    """Units, revenue, cost and :term:`gross margin` per menu item, highest revenue first.
+
+    Args:
+        items (pandas.DataFrame): From :func:`load_order_items`.
+
+    Returns:
+        pandas.DataFrame: See :func:`_performance`; grouped by ``item_name`` and ``category``.
+    """
     return _performance(items, ["item_name", "category"])
 
 
 def category_performance(items):
-    """Per category: units, revenue, cost, gross margin ($ and %), by revenue desc."""
+    """Units, revenue, cost and :term:`gross margin` per menu category, highest revenue first.
+
+    Args:
+        items (pandas.DataFrame): From :func:`load_order_items`.
+
+    Returns:
+        pandas.DataFrame: See :func:`_performance`; grouped by ``category``.
+    """
     return _performance(items, ["category"])
 
 
 def gross_margin_pct(items):
-    """Overall gross margin % across lines with a known cost (None if none are costed)."""
+    """Overall :term:`gross margin` percentage across lines with a known cost.
+
+    Args:
+        items (pandas.DataFrame): From :func:`load_order_items`.
+
+    Returns:
+        float or None: ``(revenue - cost) / revenue * 100`` rounded to 0.1, or None if no
+        line has a cost.
+    """
     costed = items[items["unit_cost_cents"].notna()]
     revenue = (costed["unit_price_cents"] * costed["quantity"]).sum()
     if revenue == 0:
@@ -176,8 +283,18 @@ def gross_margin_pct(items):
 
 
 def peak_hours(orders):
-    """One row per hour 0-23: orders, revenue_dollars, avg_orders_per_day
-    (averaged over days that had any sales, so empty days don't dilute it)."""
+    """Orders and revenue per hour of day (0-23).
+
+    ``avg_orders_per_day`` is averaged over days that had any sales, so closed days
+    don't dilute it.
+
+    Args:
+        orders (pandas.DataFrame): From :func:`load_orders`.
+
+    Returns:
+        pandas.DataFrame: 24 rows; columns ``hour``, ``orders``, ``revenue_dollars``,
+        ``avg_orders_per_day``.
+    """
     hours = pd.DataFrame({"hour": range(24)})
     if orders.empty:
         return hours.assign(orders=0, revenue_dollars=0.0, avg_orders_per_day=0.0)
@@ -192,13 +309,20 @@ def peak_hours(orders):
 
 
 def add_z_scores(orders):
-    """Adds a z_score column: z-score of log(total) over the given orders.
+    """Add a ``z_score`` column: the :term:`z-score` of log(order total).
 
     Order totals are right-skewed (many $20-60 orders, a long tail of big ones), so a
     z-score on raw dollars flags lots of ordinary large orders. On a log scale the
     distribution is close to normal and only genuinely extreme totals stand out.
-    log1p (log of 1 + x) keeps a $0 order finite. std is 0 when every total is equal;
-    z is then 0 for all (nothing stands out)."""
+    ``log1p`` (log of 1 + x) keeps a $0 order finite. If every total is equal the
+    standard deviation is 0 and every z is 0 (nothing stands out).
+
+    Args:
+        orders (pandas.DataFrame): Needs ``total_cents``.
+
+    Returns:
+        pandas.DataFrame: A copy of ``orders`` with ``z_score`` added.
+    """
     logs = np.log1p(orders["total_cents"])
     std = logs.std(ddof=0)
     z = (logs - logs.mean()) / std if std else 0.0
@@ -208,18 +332,36 @@ def add_z_scores(orders):
 def detect_anomalies(orders, z_threshold=Z_THRESHOLD, max_lines=MAX_NORMAL_LINES,
                      burst_orders=BURST_ORDERS, burst_window=BURST_WINDOW,
                      low_day_fraction=LOW_DAY_FRACTION, today=None):
-    """Flags unusual orders and days. Returns one row per (thing, rule) with columns:
-    date, order_id (None for day-level flags), rule, detail.
+    """Flag unusual orders and days.
 
-    Rules:
-      high_total              z-score of log(order total) above z_threshold. High side
-                              only: small orders (a single coffee) are normal, not suspicious.
-      off_hours               order placed outside OPEN_HOUR..CLOSE_HOUR
-      large_order             more than max_lines distinct items
-      card_burst              burst_orders+ orders on one card within burst_window
-      low_volume_day          a day with < low_day_fraction x the median day's orders
-                              (days >= `today` are skipped: they're still in progress)
-    An order can appear under several rules.
+    Rules (an order can appear under several):
+
+    ``high_total``
+        z-score of log(order total) above ``z_threshold``. High side only: small
+        orders (a single coffee) are normal, not suspicious.
+    ``off_hours``
+        Placed outside :data:`OPEN_HOUR` to :data:`CLOSE_HOUR`.
+    ``large_order``
+        More than ``max_lines`` distinct items.
+    ``card_burst``
+        ``burst_orders`` or more orders on one card within ``burst_window``.
+    ``low_volume_day``
+        A day with fewer than ``low_day_fraction`` × the median day's orders. Days on
+        or after ``today`` are skipped (still in progress).
+
+    Args:
+        orders (pandas.DataFrame): From :func:`load_orders`.
+        z_threshold (float): See :data:`Z_THRESHOLD`.
+        max_lines (int): See :data:`MAX_NORMAL_LINES`.
+        burst_orders (int): See :data:`BURST_ORDERS`.
+        burst_window (str): pandas time offset, see :data:`BURST_WINDOW`.
+        low_day_fraction (float): See :data:`LOW_DAY_FRACTION`.
+        today (datetime.date, optional): Days on or after this are not flagged as
+            low-volume.
+
+    Returns:
+        pandas.DataFrame: Columns ``date``, ``order_id`` (missing for day-level flags),
+        ``rule`` and ``detail`` (human-readable), sorted by date.
     """
     columns = ["date", "order_id", "rule", "detail"]
     if orders.empty:
@@ -227,6 +369,7 @@ def detect_anomalies(orders, z_threshold=Z_THRESHOLD, max_lines=MAX_NORMAL_LINES
     flags = []
 
     def flag(rows, rule, detail_fn):
+        """Append one flag per row of ``rows`` under ``rule``; ``detail_fn(row)`` builds the text."""
         for _, r in rows.iterrows():
             flags.append({"date": r["created_at"].date(), "order_id": int(r["order_id"]),
                           "rule": rule, "detail": detail_fn(r)})
@@ -278,7 +421,16 @@ def detect_anomalies(orders, z_threshold=Z_THRESHOLD, max_lines=MAX_NORMAL_LINES
 
 
 def summarize(orders, items):
-    """Headline numbers for the dashboard."""
+    """Headline numbers for the dashboard's summary tiles.
+
+    Args:
+        orders (pandas.DataFrame): From :func:`load_orders`.
+        items (pandas.DataFrame): From :func:`load_order_items`.
+
+    Returns:
+        dict: ``orders``, ``revenue_dollars``, ``aov_dollars``, ``gross_margin_pct``,
+        ``first_day`` and ``last_day`` (None when there are no orders).
+    """
     return {
         "orders": int(len(orders)),
         "revenue_dollars": float(_dollars(orders["total_cents"].sum())) if len(orders) else 0.0,
@@ -301,7 +453,12 @@ CHART_W = 6.4
 
 
 def _style(ax, title):
-    """Recessive axes: no top/right spines, light horizontal grid, muted tick labels."""
+    """Apply the house chart style: brand colors, no top/right spines, muted ticks.
+
+    Args:
+        ax (matplotlib.axes.Axes): Axes to style.
+        title (str): Chart title, drawn top-left.
+    """
     ax.set_title(title, loc="left", fontsize=14, fontweight="bold", color=TEXT, pad=10)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
@@ -313,6 +470,14 @@ def _style(ax, title):
 
 
 def _to_base64(fig):
+    """Render a figure to PNG and return it base64-encoded, then free the figure.
+
+    Args:
+        fig (matplotlib.figure.Figure): The finished chart.
+
+    Returns:
+        str: Base64 text for an ``<img src="data:image/png;base64,...">`` tag.
+    """
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=150, bbox_inches="tight", facecolor=PAPER)
     plt.close(fig)  # free memory: figures otherwise pile up in a long-running server
@@ -320,6 +485,14 @@ def _to_base64(fig):
 
 
 def chart_daily_revenue(daily):
+    """Line chart of daily revenue.
+
+    Args:
+        daily (pandas.DataFrame): From :func:`daily_revenue`.
+
+    Returns:
+        str: Base64 PNG.
+    """
     fig, ax = plt.subplots(figsize=(CHART_W, 3.4))
     _style(ax, "Daily revenue")
     if not daily.empty:
@@ -339,7 +512,14 @@ def chart_daily_revenue(daily):
 
 
 def chart_category(categories):
-    """Horizontal grouped bars: revenue vs gross margin per category (same $ axis)."""
+    """Horizontal grouped bars: revenue vs. gross margin per category (same dollar axis).
+
+    Args:
+        categories (pandas.DataFrame): From :func:`category_performance`.
+
+    Returns:
+        str: Base64 PNG.
+    """
     cats = categories.iloc[::-1]  # largest at the top
     fig, ax = plt.subplots(figsize=(CHART_W - 1.8, 0.5 * max(len(cats), 1) + 1.2))  # narrower: category labels add ~2in on the left
     _style(ax, "Revenue vs. margin by category")
@@ -359,6 +539,14 @@ def chart_category(categories):
 
 
 def chart_peak_hours(hours):
+    """Bar chart of average orders per hour of day.
+
+    Args:
+        hours (pandas.DataFrame): From :func:`peak_hours`.
+
+    Returns:
+        str: Base64 PNG.
+    """
     fig, ax = plt.subplots(figsize=(CHART_W, 3.4))
     _style(ax, "Avg orders per hour")
     ax.bar(hours["hour"], hours["avg_orders_per_day"], color=RED, width=0.8)
@@ -368,7 +556,21 @@ def chart_peak_hours(hours):
 
 
 def build_report(conn, start=None, end=None):
-    """Everything the orders page needs, in one call."""
+    """Everything the sales dashboard needs for one date range, in one call.
+
+    Today's partial day is left off the daily chart (it would look like a crash) and is
+    never flagged as a low-volume day.
+
+    Args:
+        conn (sqlite3.Connection): Open database connection.
+        start (str, optional): First day, ``"YYYY-MM-DD"``.
+        end (str, optional): Last day, inclusive.
+
+    Returns:
+        dict: ``summary`` (dict), ``weekly``, ``item_table``, ``categories``, ``hours``,
+        ``anomalies`` (DataFrames) and ``charts`` (dict of base64 PNGs: ``daily``,
+        ``category``, ``hours``).
+    """
     orders = load_orders(conn, start, end)
     items = load_order_items(conn, start, end)
     daily = daily_revenue(orders)
